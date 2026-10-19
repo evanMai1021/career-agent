@@ -18,7 +18,7 @@ body{margin:0;background:#f3f7fa;color:#17354c;font:16px/1.65 system-ui,sans-ser
 <body><main>
 <h1>本机文件文字导入</h1>
 <p>选择文件 → 提取并校对文字 → 可选模型整理 → 校对 JSON → 仅在完整校验并确认后本机分析。提取与整理不会自动分析，不验证能力。</p>
-<aside id="workflow" aria-label="当前步骤与操作说明"><p id="workflow-step" role="status" aria-live="polite">当前步骤：1 · 选择虚构或脱敏文件。</p><p id="format-help"></p><p id="validate-help"></p><p id="analyse-help"></p></aside>
+<aside id="workflow" aria-label="当前步骤与操作说明"><p id="workflow-step" role="status" aria-live="polite">当前步骤：1 · 选择虚构或脱敏文件。</p><p id="data-flow-status" role="status" aria-live="polite">资料来源：当前导入页，不读取模拟案例或指定 JSON 快照。</p><p id="format-help"></p><p id="validate-help"></p><p id="analyse-help"></p><p>草稿只在本页内存中。离开、刷新或关闭前浏览器可能提醒；建议在新标签页查看其他功能。清空代表主动丢弃，不能恢复。</p></aside>
 <section>
 <h2>1. 选择虚构或脱敏文件</h2>
 <p>支持文字型 PDF、UTF-8 TXT、Word DOCX，最多 2 MiB。旧式 DOC 请先另存为 DOCX。</p>
@@ -51,7 +51,7 @@ body{margin:0;background:#f3f7fa;color:#17354c;font:16px/1.65 system-ui,sans-ser
 <button id="regenerate-confirm" type="button">确认再次生成（可能再次收费）</button><button id="regenerate-cancel" type="button">取消，保留当前草稿</button>
 </div>
 <div id="json-result" hidden>
-<h2>4. 校对模型生成的 JSON</h2><p>技能标识、层级、要求类型及优先级都是模型提议，须逐项核对。所有证据 verified=false，资格仍待核实；缺少岗位或候选人时为 null，不能直接用于原分析入口。</p>
+<h2>4. 校对模型生成的 JSON</h2><p>技能标识、层级、要求类型及优先级都是模型提议，须逐项核对。所有证据 verified=false，资格仍待核实；缺少岗位或候选人时为 null，必须补齐并复验后才能分析当前草稿。</p>
 <div id="json-completeness" role="status" aria-live="polite"><p id="json-completeness-status"></p><ul id="json-sections"></ul></div>
 <label for="json-draft">JSON 草稿（可以继续修改）</label><textarea id="json-draft" spellcheck="false"></textarea>
 <button id="validate-json" type="button" aria-describedby="validate-help">仅校验当前 JSON（不调用模型）</button><p id="json-status" role="status"></p>
@@ -70,7 +70,7 @@ body{margin:0;background:#f3f7fa;color:#17354c;font:16px/1.65 system-ui,sans-ser
 <small>仅隐藏要求卡片；上方始终统计全部要求，其他证据与资格声明不受筛选影响。每张卡片仍可展开原 trusted_facts，切回“全部要求”查看全量。</small>
 <div id="analysis-matches"></div><h3>未关联本次要求的其他证据</h3><div id="analysis-other"></div><h3>资格声明（不参与技能匹配）</h3><div id="analysis-qualifications"></div><div id="analysis-limits"></div></div>
 </div>
-<p>刷新、清空或关闭会丢失本页草稿。“校对确认”“JSON 结构通过”都不等于能力或来源核实。</p>
+<p>离开、刷新、清空或关闭会丢失本页草稿。浏览器提醒不是自动保存或恢复保证；取消离开可留在本页。“校对确认”“JSON 结构通过”都不等于能力或来源核实。</p>
 </section>
 <noscript><p>请启用 JavaScript 后使用本机文件导入页。</p></noscript>
 </main>
@@ -104,6 +104,7 @@ function applyAnalysisFilter(){
 analysisFilter.addEventListener('change',applyAnalysisFilter);
 function updateGuidance(){
   const busy=!!formatActive||!!analysisActive,complete=validatedRaw!==null&&validatedRaw===jsonDraft.value;
+  document.querySelector('#data-flow-status').textContent='资料来源：当前导入页，不读取模拟案例或指定 JSON 快照。'+(!analysisResult.hidden?'已展示同一份确认草稿的分析；内容仍待核实。':complete?'当前 JSON 已完整复验；仍需人工复核并明确确认后分析。':jsonResult.hidden?'先校对文字；模型整理为可选且需单独同意外发。':'JSON 仍待校对／复验，修改后旧确认与分析失效。');
   const step=active?'1 · 正在提取，请等待或取消。':preview.hidden?'1 · 选择文件，然后点击提取。':analysisActive?'5 · 正在本机分析，请等待或撤销确认。':formatActive?(jsonResult.hidden?'3 · 正在整理 JSON；不要重复发送。':'4 · 正在本地校验当前 JSON。'):!regenerateWarning.hidden?'3 · 等待再次生成的费用及草稿替换确认。':!analysisResult.hidden?'5 · 分析结果已展示，声明仍待核实。':jsonResult.hidden?(reviewed?'3 · 可选模型整理；仅保留文字也可到此结束。':'2 · 请对照原文校对，再确认本页文字。'):!complete?'4 · 请核对／修正 JSON 后仅校验；若缺项先补齐。':!analysisConsent.checked?'5 · 完整复验通过，请人工复核并勾选分析确认。':'5 · 已确认，可以点击本机分析。';
   document.querySelector('#workflow-step').textContent='当前步骤：'+step;
   document.querySelector('#format-help').textContent='生成 JSON：'+(!MODEL_ENABLED?'不可用，服务未启用模型整理；默认提取仍可用。':busy?'暂时禁用，等待当前操作完成或取消。':preview.hidden?'先提取并校对文字。':formatMode.value!=='model'?'如需生成，请选择模型整理选项；会外发文字并可能收费。':!reviewed?'请先确认文字校对。':!modelConsent.checked?'需要另行勾选外发同意，分析确认不能代替。':hasGenerated?'可再次生成，但须确认可能再次收费并替换草稿。':'可点击生成；会外发校对文字并可能产生费用。');
@@ -309,5 +310,7 @@ async function analyseCurrent(){
   finally{clearTimeout(timer);if(token===analysisGeneration){analysisActive=null;syncOperationButtons();}}
 }
 analyseButton.addEventListener('click',analyseCurrent);
+function hasUnsavedWork(){return !!(fileInput.files.length||drafts.length||jsonDraft.value||additional.value||active||formatActive||analysisActive);}
+window.addEventListener('beforeunload',event=>{if(hasUnsavedWork()){event.preventDefault();event.returnValue='';}});
 updateGuidance();
 </script></body></html>

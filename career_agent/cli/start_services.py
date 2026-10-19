@@ -1,7 +1,7 @@
 """统一管理独立本机服务；不共享草稿、自动寻找私人文件或调用模型。"""
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 import signal
@@ -13,6 +13,7 @@ import time
 
 from career_agent.paths import PROJECT_ROOT
 from career_agent.services.private_case_runner import PrivateCaseError, SafeArgumentParser
+from career_agent.services.workspace import WorkspaceConfig
 
 READY_MARKER = "CAREER_AGENT_SERVICE_READY"
 STARTUP_SECONDS = 20
@@ -31,6 +32,9 @@ class ServiceSpec:
     route: str
     case_file: str | None = None
     enable_model_format: bool = False
+    workspace: WorkspaceConfig | None = None
+    workbench_enabled: bool = False
+    workbench_data_dir: str | None = None
 
     @property
     def url(self):
@@ -46,12 +50,24 @@ class OwnedChild:
 
 
 def build_plan(args):
+    workbench = getattr(args, "workspace", False)
+    data_dir = getattr(args, "workspace_data_dir", None)
+    if type(workbench) is not bool or (data_dir is not None and not workbench):
+        raise LaunchError("资料目录须配合 --workspace 使用。")
+    if data_dir is not None:
+        if not data_dir.strip():
+            raise LaunchError("资料目录不能为空。")
+        try:
+            data_dir = str(Path(data_dir).resolve())
+        except (ValueError, OSError):
+            raise LaunchError("资料目录无效。") from None
     for port in (args.demo_port, args.import_port, args.private_port):
         if type(port) is not int or not 1 <= port <= 65535:
             raise LaunchError("端口须为 1 到 65535 的整数。")
     specs = [ServiceSpec("demo", "演示页", args.demo_port, "/demo"),
-             ServiceSpec("import", "文件导入页", args.import_port, "/import",
-                         enable_model_format=args.enable_model_format)]
+             ServiceSpec("import", "求职工作台" if workbench else "文件导入页", args.import_port,
+                         "/workspace" if workbench else "/import", enable_model_format=args.enable_model_format,
+                         workbench_enabled=workbench, workbench_data_dir=data_dir)]
     if args.case_file is not None:
         if not args.case_file.strip():
             raise LaunchError("私有案例路径不能为空。")
@@ -62,7 +78,10 @@ def build_plan(args):
         specs.append(ServiceSpec("private", "私有资料页", args.private_port, "/private", case_file))
     if len({spec.port for spec in specs}) != len(specs):
         raise LaunchError("已启用服务的端口不能重复。")
-    return specs
+    config = WorkspaceConfig(args.demo_port, args.import_port,
+                             args.private_port if args.case_file is not None else None,
+                             args.enable_model_format)
+    return [replace(spec, workspace=config) for spec in specs]
 
 
 def check_ports(specs):
@@ -84,6 +103,12 @@ def child_command(spec):
         command.extend(["--case-file", spec.case_file])
     if spec.enable_model_format:
         command.append("--enable-model-format")
+    if spec.workbench_enabled:
+        command.append("--workspace")
+        if spec.workbench_data_dir is not None:
+            command.extend(["--workspace-data-dir", spec.workbench_data_dir])
+    if spec.workspace is not None:
+        command.extend(["--workspace-config", spec.workspace.encode()])
     return command
 
 
@@ -177,6 +202,8 @@ def run_services(specs, stop_event, *, startup_seconds=STARTUP_SECONDS):
             stop_event.wait(0.05)
         if len(children) == len(specs) and not stop_event.is_set():
             print("本次服务均已就绪；保持终端开启，按 Ctrl+C 一起停止。", flush=True)
+            if specs and specs[0].workspace is not None:
+                print(f"功能首页：http://127.0.0.1:{specs[0].workspace.demo_port}/", flush=True)
             for spec in specs:
                 print(f"{spec.label}：{spec.url}", flush=True)
             while not stop_event.wait(0.1):
@@ -219,6 +246,8 @@ def main(argv=None):
     parser.add_argument("--private-port", type=int, default=8001)
     parser.add_argument("--case-file", help="明确指定私有页使用的脱敏 JSON；不指定则不启动私有页。")
     parser.add_argument("--enable-model-format", action="store_true", help="允许导入页在另行确认外发后整理 JSON，可能收费。")
+    parser.add_argument("--workspace", action="store_true", help="在导入服务启用求职工作台与SQLite保存，聊天模型关闭。")
+    parser.add_argument("--workspace-data-dir", help="工作台资料目录；仅配合 --workspace 使用。")
     try:
         args = parser.parse_args(argv)
         specs = build_plan(args)
@@ -230,6 +259,8 @@ def main(argv=None):
         print("私有资料页：未配置，未启动。需要时用 --case-file 明确指定脱敏 JSON。", flush=True)
     print("仅用于本机虚构／脱敏资料，无身份验证，不用于共享电脑、公网、代理或端口转发。", flush=True)
     print("模型整理：" + ("已允许；仍须在导入页明确同意外发，可能产生费用。" if args.enable_model_format else "关闭；不需要密钥。"), flush=True)
+    if args.workspace:
+        print("工作台保存：已启用SQLite；首次保存须确认本机留存范围。工作台聊天模型尚未接入。", flush=True)
     stop_event = threading.Event()
     with shutdown_signals(stop_event):
         return run_services(specs, stop_event)

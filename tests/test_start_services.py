@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import redirect_stderr, redirect_stdout
 import io
+import json
 from pathlib import Path
 import signal
 import socket
@@ -70,6 +71,15 @@ class LauncherTests(unittest.TestCase):
         plan = launcher.build_plan(arguments(enable_model_format=True))
         self.assertIn("--enable-model-format", launcher.child_command(plan[1]))
         self.assertNotIn("--enable-model-format", launcher.child_command(plan[0]))
+
+    def test_workspace_command_contains_ports_not_case_data_or_path(self):
+        plan = launcher.build_plan(arguments(case_file="examples/careeragent_v1_7_private_case_template.json"))
+        for spec in plan:
+            command = launcher.child_command(spec)
+            config = command[command.index("--workspace-config") + 1]
+            self.assertEqual(json.loads(config), {"demo_port": 8000, "import_port": 8002, "private_port": 8001, "model_enabled": False})
+            self.assertNotIn("case_file", config)
+            self.assertNotIn("synthetic_template", config)
 
     def test_child_has_fixed_working_directory_hidden_window_and_private_output(self):
         spec = launcher.build_plan(arguments())[0]
@@ -280,6 +290,16 @@ class LauncherHTTPTests(unittest.TestCase):
                     self.assertIn("均已就绪", output.getvalue(), errors.getvalue())
                     for spec in plan:
                         with opener.open(spec.url, timeout=2) as response:
+                            self.assertEqual(response.status, 200)
+                            self.assertIn('aria-label="功能导航"', response.read().decode("utf-8"))
+                        root = f"http://127.0.0.1:{spec.port}/"
+                        with opener.open(root, timeout=2) as response:
+                            home = response.read().decode("utf-8")
+                            self.assertIn("不是实时健康监测", home)
+                            self.assertIn(f'http://127.0.0.1:{ports[1]}/import', home)
+                            self.assertEqual(f'http://127.0.0.1:{ports[2]}/private' in home, include_private)
+                        navigation = Request(spec.url, headers={"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"})
+                        with opener.open(navigation, timeout=2) as response:
                             self.assertEqual(response.status, 200)
                     request = Request(f"http://127.0.0.1:{ports[1]}/imports/format-json", data=b"{}",
                                       headers={"Content-Type": "application/json", "X-CareerAgent-Import": "local-preview"})

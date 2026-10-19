@@ -17,6 +17,7 @@ from career_agent.services.private_case_runner import (
     PrivateCaseError, SafeArgumentParser, analyse_private_case,
     load_private_case, validate_private_case,
 )
+from career_agent.services.workspace import page_navigation, render_navigation
 
 
 PRIVATE_PAGE_FILE = WEB_ROOT / "private_demo.html"
@@ -55,7 +56,9 @@ def create_private_app(case, *, port=8001):
         blocked = (
             not local_client or request.headers.get("host") != f"127.0.0.1:{port}"
             or request.headers.get("origin", origin) != origin
-            or request.headers.get("sec-fetch-site", "same-origin") not in {"same-origin", "none"}
+            or (request.headers.get("sec-fetch-site", "same-origin") not in {"same-origin", "none"}
+                and not (getattr(app.state, "workspace", None) is not None
+                         and page_navigation(request, {"/", "/private"})))
             or any(header in request.headers for header in ("forwarded", "x-forwarded-for", "x-forwarded-host"))
         )
         if blocked:
@@ -76,7 +79,8 @@ def create_private_app(case, *, port=8001):
     @app.get("/private", response_class=HTMLResponse)
     def read_page():
         try:
-            return HTMLResponse(PRIVATE_PAGE_FILE.read_text(encoding="utf-8"))
+            return HTMLResponse(render_navigation(PRIVATE_PAGE_FILE.read_text(encoding="utf-8"),
+                                                  getattr(app.state, "workspace", None), "private"))
         except (OSError, UnicodeError):
             raise HTTPException(status_code=503, detail="私有页面暂不可用。") from None
 

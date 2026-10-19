@@ -13,16 +13,17 @@ function ok(data=fixture){return {ok:true,status:200,json:async()=>structuredClo
 function mount(fetchImpl=async()=>ok(),modelEnabled=false){
   const nodes=Object.fromEntries(['#file','#extract','#clear','#preview','#status','#segments','#warnings','#review','#confirm','#format-mode','#model-options','#text-kind','#additional','#data-kind','#case-id','#model-consent','#format-json','#format-status','#json-result','#json-draft','#json-status','#validate-json','#model-availability','#regenerate-warning','#regenerate-confirm','#regenerate-cancel','#json-completeness-status','#json-sections'].map(id=>[id,element()]));
   nodes['#preview'].hidden=true;
-  for(const id of ['#workflow-step','#format-help','#validate-help','#analyse-help','#field-errors','#field-location-status','#analysis-filter','#filter-status','#filter-empty'])nodes[id]=element();
+  Object.defineProperty(nodes['#file'],'value',{set(value){if(value==='')this.files=[];},get(){return this.files.length?'synthetic.txt':'';}});
+  for(const id of ['#workflow-step','#data-flow-status','#format-help','#validate-help','#analyse-help','#field-errors','#field-location-status','#analysis-filter','#filter-status','#filter-empty'])nodes[id]=element();
   nodes['#field-errors'].hidden=true;
   for(const id of ['#analysis-consent','#analyse-json','#analysis-status','#analysis-result','#analysis-summary','#analysis-counts','#analysis-matches','#analysis-other','#analysis-qualifications','#analysis-limits'])nodes[id]=element();
   nodes['#analysis-result'].hidden=true;nodes['#analysis-consent'].disabled=true;nodes['#analysis-consent'].checked=false;nodes['#analyse-json'].disabled=true;
   nodes['#regenerate-warning'].hidden=true;
   nodes['#format-mode'].value='text';nodes['#text-kind'].value='resume';nodes['#data-kind'].value='synthetic_private_test';nodes['#case-id'].value='formatted_draft';nodes['#model-consent'].checked=false;nodes['#model-options'].hidden=true;nodes['#json-result'].hidden=true;
-  const timers=new Map();let next=0;
-  vm.runInNewContext(script.replace('const MODEL_ENABLED=false;',`const MODEL_ENABLED=${modelEnabled};`),{document:{querySelector:id=>nodes[id],createElement:element},AbortController,
+  const timers=new Map(),windowEvents={};let next=0;
+  vm.runInNewContext(script.replace('const MODEL_ENABLED=false;',`const MODEL_ENABLED=${modelEnabled};`),{window:{addEventListener:(name,handler)=>{windowEvents[name]=handler;}},document:{querySelector:id=>nodes[id],createElement:element},AbortController,
     getComputedStyle:()=>({lineHeight:'23.1px',fontSize:'14px'}),fetch:fetchImpl,setTimeout(callback){timers.set(++next,callback);return next;},clearTimeout(id){timers.delete(id);}});
-  const view={nodes,timers,choose(name='synthetic.txt',size=25){nodes['#file'].files=[{name,size}];nodes['#file'].change();},run:()=>nodes['#extract'].click(),clear:()=>nodes['#clear'].click(),confirm:()=>nodes['#confirm'].click(),format:()=>nodes['#format-json'].click(),validate:()=>nodes['#validate-json'].click(),enable(){nodes['#format-mode'].value='model';nodes['#format-mode'].change();view.confirm();nodes['#model-consent'].checked=true;nodes['#model-consent'].change();},expire(){assert.equal(timers.size,1);[...timers.values()][0]();}};
+  const view={nodes,timers,leave(){const event={prevented:false,preventDefault(){this.prevented=true;}};windowEvents.beforeunload(event);return event;},choose(name='synthetic.txt',size=25){nodes['#file'].files=[{name,size}];nodes['#file'].change();},run:()=>nodes['#extract'].click(),clear:()=>nodes['#clear'].click(),confirm:()=>nodes['#confirm'].click(),format:()=>nodes['#format-json'].click(),validate:()=>nodes['#validate-json'].click(),enable(){nodes['#format-mode'].value='model';nodes['#format-mode'].change();view.confirm();nodes['#model-consent'].checked=true;nodes['#model-consent'].change();},expire(){assert.equal(timers.size,1);[...timers.values()][0]();}};
   return view;
 }
 function approveAgain(view){assert.equal(view.nodes['#regenerate-warning'].hidden,false);return view.nodes['#regenerate-confirm'].click();}
@@ -514,4 +515,39 @@ test('四十项长报告筛选数量与全量统计、证据关联均保持一�
   assert.match(counts,/待核实 20.*缺少证据 20/);assert.equal(cards.length,40);
   for(const state of ['unverified','missing']){filterView(view,state);assert.equal(cards.filter(card=>!card.hidden).length,20);assert.match(view.nodes['#filter-status'].textContent,/全量要求 40 项；当前显示 20 项/);assert.equal(view.nodes['#analysis-counts'].textContent,counts);}
   filterView(view,'all');assert.equal(cards.filter(card=>!card.hidden).length,40);assert.equal(view.requests.length,3);
+});
+
+test('空白页面不拦离开；选文件、提取和修改文字后请求浏览器提醒且不外发',async()=>{
+  let calls=0;const view=mount(async()=>{calls++;return ok();});
+  assert.equal(view.leave().prevented,false);view.choose();assert.equal(view.leave().prevented,true);assert.equal(calls,0);
+  await view.run();const editor=view.nodes['#segments'].children[0].children[3];editor.value='虚构人工修改';editor.input();
+  const event=view.leave();assert.equal(event.prevented,true);assert.equal(event.returnValue,'');assert.equal(editor.value,'虚构人工修改');assert.equal(calls,1);
+  view.clear();assert.equal(view.leave().prevented,false);assert.equal(calls,1);
+});
+
+test('仅 JSON 或补充文字也提醒，清空后解除，不把提醒当成保存',()=>{
+  const view=mount();view.nodes['#json-draft'].value='虚构手动草稿';assert.equal(view.leave().prevented,true);view.clear();assert.equal(view.leave().prevented,false);
+  view.nodes['#additional'].value='虚构补充文字';assert.equal(view.leave().prevented,true);view.clear();assert.equal(view.leave().prevented,false);
+  assert.doesNotMatch(page,/localStorage|sessionStorage|sendBeacon/);
+});
+
+test('正在提取时离开提醒不重复请求，取消后晚响应不恢复草稿',async()=>{
+  let finish,calls=0;const view=mount(()=>{calls++;return new Promise(resolve=>{finish=resolve;});});view.choose();const pending=view.run();
+  assert.equal(view.leave().prevented,true);assert.equal(calls,1);view.clear();assert.equal(view.leave().prevented,false);
+  finish(ok());await pending;assert.equal(view.nodes['#preview'].hidden,true);assert.equal(view.leave().prevented,false);
+});
+
+test('结果对应当前草稿，编辑后流程说明与确认同时失效，不回显草稿内容',async()=>{
+  const view=await analysisView();assert.match(view.nodes['#data-flow-status'].textContent,/不读取模拟案例或指定 JSON 快照/);
+  await view.validate();assert.match(view.nodes['#data-flow-status'].textContent,/已完整复验/);view.consent();await view.analyse();
+  assert.match(view.nodes['#data-flow-status'].textContent,/同一份确认草稿的分析/);assert.equal(view.leave().prevented,true);
+  const calls=view.requests.length,raw=view.nodes['#json-draft'].value;view.nodes['#json-draft'].input();
+  assert.equal(view.nodes['#analysis-result'].hidden,true);assert.equal(view.nodes['#analysis-consent'].checked,false);
+  assert.match(view.nodes['#data-flow-status'].textContent,/旧确认与分析失效/);assert.equal(view.nodes['#json-draft'].value,raw);assert.equal(view.requests.length,calls);
+});
+
+test('已完成分析不自动清除未保存提醒；清空才解除且不改变模型调用数',async()=>{
+  const view=await analysisView();await view.validate();view.consent();await view.analyse();const calls=view.requests.length;
+  assert.equal(view.leave().prevented,true);assert.equal(view.nodes['#analysis-result'].hidden,false);view.clear();
+  assert.equal(view.leave().prevented,false);assert.equal(view.requests.length,calls);assert.equal(view.nodes['#analysis-result'].hidden,true);
 });

@@ -1,0 +1,219 @@
+{
+  "title": "CareerAgent 求职工作台：第一轮选择与实施计划确认结果",
+  "decisions": [
+    {
+      "id": "D-01",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "朋友如何使用？",
+      "evidence": "现有服务只在本机监听，无登录认证。用户希望自己使用，也能给朋友使用。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "local",
+          "description": "各自在电脑运行，资料各自保存；部署简单，分享安装包或运行说明。",
+          "rationale": "适合先验证实际使用。"
+        },
+        {
+          "id": "hosted",
+          "description": "通过链接登录，服务器保存资料；需要账号、权限隔离、部署及维护。",
+          "rationale": "降低朋友使用门槛，但增加运营责任。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "local",
+        "rationale": "建议先完成各自本机使用；若链接登录是刚需，则从第一版设计认证和数据隔离。"
+      },
+      "selectedOptionId": "local",
+      "status": "confirmed_by_user",
+      "confirmationBasis": "用户直接确认本机运行及内置工具边界"
+    },
+    {
+      "id": "D-02",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "聊天如何关联资料和操作？",
+      "evidence": "用户要求对话生成结果，同时清楚显示用户、简历和岗位。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "scoped",
+          "description": "聊天绑定明确选择的简历版本及岗位，可引用分析卡片；保存资料或改变状态前显示操作预览。",
+          "rationale": "上下文清晰，操作可核对。"
+        },
+        {
+          "id": "automatic",
+          "description": "系统从整个资料库自动推测相关简历和岗位并操作。",
+          "rationale": "省选择步骤，但容易选错上下文，需要额外确认与评估。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "scoped",
+        "rationale": "推荐明确绑定上下文；多岗位比较时显式选择岗位集合。"
+      },
+      "selectedOptionId": "scoped",
+      "status": "accepted_plan_default",
+      "confirmationBasis": "用户要求实施核对代码后给出的计划，沿用其中默认选择"
+    },
+    {
+      "id": "D-03",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "如何形成投递优先级？",
+      "evidence": "当前规则按 skill_id 和证据层级判定四态；导入证据固定 false，无法直接产生有意义的高低匹配百分比。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "explainable",
+          "description": "分别展示技能证据、资格待核实项、地点偏好和截止时间，给出可解释的优先级。",
+          "rationale": "避免把信息不足误判为低能力，可人工调整偏好。"
+        },
+        {
+          "id": "score",
+          "description": "主要展示统一匹配分数；分数规则、缺失处理、权重和评估需另外确定。",
+          "rationale": "排序直观，但容易隐藏不确定性，不能表示录用概率。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "explainable",
+        "rationale": "推荐先用可解释优先级；数值只展示有明确分母的统计。"
+      },
+      "selectedOptionId": "explainable",
+      "status": "accepted_plan_default",
+      "confirmationBasis": "用户要求实施核对代码后给出的计划，沿用其中默认选择"
+    },
+    {
+      "id": "D-04",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "资料保存及历史如何处理？",
+      "evidence": "用户明确要求一份简历对应多个岗位，保存与恢复，以及可见的数据管理。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "versioned",
+          "description": "资料确认后入库；编辑自动保存为草稿，分析关联当时的简历与JD版本，历史结果保留并提示过期。",
+          "rationale": "支持恢复及追溯，需要版本和过期状态设计。"
+        },
+        {
+          "id": "manual",
+          "description": "所有资料及会话手动保存，编辑覆盖当前版本。",
+          "rationale": "实现简单，但易丢失内容，历史结果可能失去来源。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "versioned",
+        "rationale": "推荐区分草稿与确认资料；保留分析来源版本，变更后提示重新分析。"
+      },
+      "selectedOptionId": "versioned",
+      "status": "accepted_plan_default",
+      "confirmationBasis": "用户要求实施核对代码后给出的计划，沿用其中默认选择"
+    },
+    {
+      "id": "D-05",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "模型服务和费用由谁承担？",
+      "evidence": "项目已有千问接口；新聊天调用及朋友使用的用量与资料外发范围尚未授权。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "own_key",
+          "description": "各自使用自己的模型密钥，保留离线资料管理；密钥由服务端或本机配置管理。",
+          "rationale": "费用责任清晰，需要使用者配置。"
+        },
+        {
+          "id": "shared_service",
+          "description": "使用服务提供者统一支付的模型服务；需配额、用量统计和滥用限制。",
+          "rationale": "朋友使用方便，但服务提供者承担费用与运维。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "own_key",
+        "rationale": "若采用本机路线，建议各自配置密钥；若采用托管路线，再确定费用机制。"
+      },
+      "selectedOptionId": "own_key",
+      "status": "accepted_plan_default",
+      "confirmationBasis": "用户要求实施核对代码后给出的计划，沿用其中默认选择"
+    },
+    {
+      "id": "D-06",
+      "kind": "design",
+      "requiresUser": false,
+      "question": "第一版插件与投递管理范围？",
+      "evidence": "用户希望计时、番茄钟等小工具，并优先解决流程、多个岗位与保存。",
+      "constraints": [
+        "原型前置反馈已取得；继续按阶段接入和验收，不把计划或原型当成功能完成。",
+        "不安装依赖，不调用真实模型，不提交、合并或推送Git。"
+      ],
+      "criteria": [
+        "用户操作清楚且结果可追溯",
+        "先交付可验证的完整使用闭环",
+        "控制开发与维护成本"
+      ],
+      "options": [
+        {
+          "id": "core_first",
+          "description": "先完成资料、岗位、聊天、分析、保存闭环与简单投递状态；随后内置计时器和番茄钟。",
+          "rationale": "核心闭环可先验收，小工具随后交付，不引入第三方插件市场。"
+        },
+        {
+          "id": "all_first",
+          "description": "第一版同时交付完整投递跟踪、计时器和可扩展插件体系。",
+          "rationale": "初版功能多，但开发与验收面显著增加。"
+        }
+      ],
+      "llmRecommendation": {
+        "optionId": "core_first",
+        "rationale": "建议插件按内置小工具处理；日历、自动通知与外部扩展后续另定。"
+      },
+      "selectedOptionId": "core_first",
+      "status": "confirmed_by_user",
+      "confirmationBasis": "用户直接确认本机运行及内置工具边界"
+    }
+  ],
+  "revision": 2,
+  "updated": "2026-10-19",
+  "implementationStatus": "阶段0/1已交付并获原型认可；阶段2保存恢复已实现验证；阶段3至7未实施。",
+  "prototypeFeedback": "用户表示现阶段没有明显问题，可以继续；不代表用户亲测完整后台闭环。"
+}

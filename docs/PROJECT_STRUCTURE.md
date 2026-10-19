@@ -1,6 +1,6 @@
 # 代码目录与开发导航
 
-当前版本 V1.9.3：目录整理保留原业务边界，常用启动入口保留在项目根目录，原 JSON 数据、examples 和本地私人资料不搬动。本版新增 [统一启动入口](UNIFIED_STARTUP.md)，只管理现有独立服务，不增加业务 HTTP 接口、依赖或匹配规则。
+当前版本 V1.10：目录整理保留原业务边界，常用启动入口保留在项目根目录，原 JSON 数据、examples 和本地私人资料不搬动。[统一启动入口](UNIFIED_STARTUP.md) 管理现有独立服务并配置首页／导航，不增加资料共享、依赖或匹配规则。
 
 ## 目录分类
 
@@ -10,18 +10,21 @@ career_agent/              Python 业务实现
   agents/                  千问连接、受控工具循环、岗位分析 Agent
   imports/                 PDF／TXT／DOCX 提取、JSON 整理、字段提示
   services/                本机 API、演示与私有资料服务
+  workbench/               显式启用的资料契约、SQLite事务、版本和同源接口
   evaluation/              离线评估、评估运行器、有限隐私检查
   cli/                     交互命令行实现
   paths.py                 仓库数据与网页位置
-web/                       三个网页文件
+web/                       功能首页、旧业务网页、正式资料工作台及独立原型
 tests/                     Python 测试与虚构响应辅助函数
-  web/                     三个网页的 Node.js 脚本测试
+  web/                     旧网页及工作台的 Node.js 脚本测试
 docs/                      当前说明、验证证据、版本历史
 examples/                  公开脱敏／虚构示例
 根目录 *.json              现有数据与固定评估集（位置不变）
 ```
 
 每个 Python 子目录中的 `__init__.py` 用于标识包，不负责启动服务或运行模型。`notes/` 仍是本地忽略目录，不属于公开资料。
+
+工作台阶段2的入口为 `start.py --workspace`；代码在 `career_agent/workbench/`，正式页面为 `web/career_workspace.html`，测试为 `tests/test_workbench.py` 和 `tests/web/test_career_workspace_page.cjs`。`services/workspace.py`仍只负责首页/导航，不放入新资料业务。数据库默认在仓库外，显式指定的测试目录及 `*.sqlite3*` 由Git忽略，详见[保存说明](WORKSPACE_STORAGE.md)。
 
 ## 按修改目标找文件
 
@@ -36,6 +39,7 @@ examples/                  公开脱敏／虚构示例
 | 离线评估与报告 | [evaluation](../career_agent/evaluation/) | [test_job_analysis_evaluation.py](../tests/test_job_analysis_evaluation.py) |
 | 目录、旧入口与资源路径 | [paths.py](../career_agent/paths.py) | [test_project_layout.py](../tests/test_project_layout.py) |
 | 统一启动、就绪与退出回收 | [start_services.py](../career_agent/cli/start_services.py)、[managed_worker.py](../career_agent/services/managed_worker.py) | [test_start_services.py](../tests/test_start_services.py) |
+| 功能首页、固定导航与页面访问边界 | [workspace.py](../career_agent/services/workspace.py)、[home.html](../web/home.html) | [test_workspace.py](../tests/test_workspace.py) |
 
 新增业务代码使用完整包路径，例如 `from career_agent.core.job_matching import match_job_requirements`；Python 测试之间的辅助函数使用 `from tests.test_text_json_formatter import ...`。不要将新业务逻辑写回根目录兼容入口。
 
@@ -83,4 +87,4 @@ Node.js 仍仅用于开发测试，不是应用运行依赖。历史记录中的
 
 目录整理阶段验证：330 项 Python 测试（原 325 项与新增 5 项目录兼容回归）、121 项网页脚本通过；原交互命令行的规则模式、虚构模板终端分析、26 个固定案例离线评估均运行成功，原 `api_app:app` 经 Uvicorn 配置加载通过。三个网页内容哈希保持一致。没有重新进行浏览器交互或真实模型调用，不将目录整理记作新的模型能力验收。
 
-统一启动新增 25 项测试，当前完整 Python 回归为 355 项，网页脚本仍为 121 项；实际验证仅使用虚构模板和本机服务，见 [统一启动说明](UNIFIED_STARTUP.md)。
+V1.9.3 统一启动阶段新增 25 项测试，共 355 项 Python、121 项脚本。V1.10 再增加 14 项 Python 与 5 项脚本，当前完整回归为 369 项 Python、126 项脚本；仅使用虚构模板、本机服务和模型替身，见 [统一启动说明](UNIFIED_STARTUP.md)。

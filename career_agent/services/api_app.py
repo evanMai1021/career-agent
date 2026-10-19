@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from career_agent.services.demo_cases import list_demo_cases, run_demo_case
 from career_agent.services.demo_profile import load_demo_profile
+from career_agent.services.workspace import render_navigation
 
 from career_agent.agents.job_analysis_agent import build_trusted_facts
 from career_agent.core.job_matching import (
@@ -130,7 +131,7 @@ def create_app(
         except OSError:
             raise HTTPException(status_code=503, detail="演示页暂不可用。") from None
         return HTMLResponse(
-            content,
+            render_navigation(content, getattr(api.state, "workspace", None), "demo"),
             headers={
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",

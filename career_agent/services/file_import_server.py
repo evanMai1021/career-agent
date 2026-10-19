@@ -14,6 +14,7 @@ import uvicorn
 from career_agent.imports.file_importer import ERRORS, FORMATS, MAX_FILE_BYTES, FileImportError, extract_document
 from career_agent.services.private_case_runner import PrivateCaseError, SafeArgumentParser, analyse_private_case
 from career_agent.services.private_case_server import PRIVATE_HEADERS
+from career_agent.services.workspace import page_navigation, render_navigation
 from career_agent.imports.text_json_formatter import (
     FormatError, MAX_FORMAT_BODY, format_corrected_text, read_json, validate_draft,
 )
@@ -32,11 +33,15 @@ async def _read_upload(request, limit=MAX_FILE_BYTES):
     return bytes(body)
 
 
-def create_import_app(*, port=8002, enable_model_format=False):
+def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled=False, workspace_data_dir=None):
     if type(port) is not int or not 1 <= port <= 65535:
         raise PrivateCaseError("端口无效。")
     if type(enable_model_format) is not bool:
         raise PrivateCaseError("模型格式化开关无效。")
+    if type(workspace_enabled) is not bool or (workspace_data_dir is not None and not workspace_enabled):
+        raise PrivateCaseError("须显式启用工作台后才可指定资料目录。")
+    if workspace_data_dir is not None and not str(workspace_data_dir).strip():
+        raise PrivateCaseError("资料目录不能为空。")
     app = FastAPI(title="CareerAgent Local Text Import", docs_url=None, redoc_url=None, openapi_url=None)
     busy = asyncio.Lock()
 
@@ -49,7 +54,9 @@ def create_import_app(*, port=8002, enable_model_format=False):
         origin = f"http://127.0.0.1:{port}"
         if (not local or request.headers.get("host") != f"127.0.0.1:{port}"
                 or request.headers.get("origin", origin) != origin
-                or request.headers.get("sec-fetch-site", "same-origin") not in {"same-origin", "none"}
+                or (request.headers.get("sec-fetch-site", "same-origin") not in {"same-origin", "none"}
+                    and not (getattr(app.state, "workspace", None) is not None
+                             and page_navigation(request, {"/", "/import"} | ({"/workspace"} if workspace_enabled else set()))))
                 or any(name in request.headers for name in ("forwarded", "x-forwarded-for", "x-forwarded-host"))):
             response = JSONResponse({"detail": "仅接受本机同源访问。"}, status_code=403)
         elif request.query_params:
@@ -67,9 +74,19 @@ def create_import_app(*, port=8002, enable_model_format=False):
             page_text = PAGE_FILE.read_text(encoding="utf-8")
             if enable_model_format:
                 page_text = page_text.replace("const MODEL_ENABLED=false;", "const MODEL_ENABLED=true;")
-            return HTMLResponse(page_text)
+            if workspace_enabled:
+                page_text = page_text.replace("<body>", '<body><p style="padding:12px 24px"><a href="/workspace">返回求职工作台（本机资料保存与版本）</a></p>', 1)
+            return HTMLResponse(render_navigation(page_text, getattr(app.state, "workspace", None), "import"))
         except (OSError, UnicodeError):
             raise HTTPException(status_code=503, detail="导入页面暂不可用。") from None
+
+    @app.get("/workspace/prototype", response_class=HTMLResponse, include_in_schema=False)
+    def workspace_prototype():
+        """仅展示可丢弃内存原型；没有工作台资料接口或存储。"""
+        try:
+            return HTMLResponse((WEB_ROOT / "career_workspace_prototype.html").read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            raise HTTPException(status_code=503, detail="工作台原型暂不可用。") from None
 
     @app.post("/imports/text")
     async def import_text(request: Request):
@@ -157,6 +174,10 @@ def create_import_app(*, port=8002, enable_model_format=False):
                                  "error_code": "analysis"}, status_code=503)
         return {"report": report, "analysis_performed": True, "saved": False}
 
+    if workspace_enabled:
+        from career_agent.workbench.api import install_workbench
+        from career_agent.workbench.storage import WorkspaceStore, default_data_dir
+        install_workbench(app, WorkspaceStore(workspace_data_dir if workspace_data_dir is not None else default_data_dir()))
     return app
 
 
@@ -164,14 +185,19 @@ def main(argv=None):
     parser = SafeArgumentParser(description="本机文件文字导入；完整 JSON 确认后可离线分析，无保存接口。")
     parser.add_argument("--port", type=int, default=8002)
     parser.add_argument("--enable-model-format",action="store_true",help="允许确认后将脱敏校对文字发送到已有千问服务（产生API用量）。")
+    parser.add_argument("--workspace", action="store_true", help="启用本机工作台与SQLite保存；不启用聊天模型。")
+    parser.add_argument("--workspace-data-dir", help="工作台资料目录；默认本机LOCALAPPDATA下CareerAgent目录。")
     try:
         args = parser.parse_args(argv)
-        app = create_import_app(port=args.port,enable_model_format=args.enable_model_format)
-    except PrivateCaseError:
+        app = create_import_app(port=args.port, enable_model_format=args.enable_model_format,
+                                workspace_enabled=args.workspace, workspace_data_dir=args.workspace_data_dir)
+    except ValueError:
         print("启动失败：参数无效，使用 --help 查看用法。", file=sys.stderr)
         return 2
     print(f"本机文件导入：http://127.0.0.1:{args.port}/import；按 Ctrl+C 停止。")
-    print("先用虚构或脱敏文件；无身份验证，不用于共享电脑、公网或代理。完整草稿确认后可本机分析，不保存。")
+    if args.workspace:
+        print(f"本机工作台：http://127.0.0.1:{args.port}/workspace；仅在明确保存后留存资料，模型关闭。")
+    print("先用虚构或脱敏文件；无身份验证，不用于共享电脑、公网或代理。旧导入页分析不保存；工作台保存须显式启用并确认留存范围。")
     if args.enable_model_format:
         print("已启用可选千问 JSON 整理；仅点击并同意外发后发送校对文字，可能产生费用，结果待复核。")
     uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False, log_level="warning")

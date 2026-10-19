@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>CareerAgent · 本机求职工作台</title>
+<style>
+:root{--paper:#f6f7f2;--ink:#203c35;--muted:#65776e;--line:#dde5dc;--accent:#28654c;--soft:#eaf1e8}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button,select,summary{cursor:pointer}button{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:8px}button:hover{background:var(--soft);border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}button.primary{background:var(--accent);color:white}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b1bd84;outline-offset:3px}input,textarea,select{padding:9px;border:1px solid #ccd8ce;border-radius:8px;background:white;color:var(--ink);max-width:100%;width:100%}input[type=checkbox]{width:auto}textarea{resize:vertical;min-height:160px}label{display:block;font-size:13px;margin:10px 0 4px}h1{font-size:29px;margin:4px 0}h2{font-size:19px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}p{margin-top:0}.muted,small{color:var(--muted)}small{font-size:12px}.eyebrow{font-size:11px;letter-spacing:2px}.banner{padding:10px 24px;border-bottom:1px solid var(--line);background:#e8edda;font-size:13px}.app{display:grid;grid-template-columns:205px minmax(0,1fr) 280px;min-height:calc(100vh - 44px)}.sidebar{padding:25px 18px;background:#f0f3eb;border-right:1px solid var(--line)}.brand{font-size:21px;font-weight:750;margin-bottom:22px}.brand span{color:var(--accent)}.profile-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:white}.profile-card button{margin-top:8px;width:100%}.nav{display:grid;gap:6px;margin-top:24px}.nav button{text-align:left;border:0;background:transparent}.nav button[aria-current=page]{background:var(--accent);color:white}.sidebar footer{margin-top:30px;font-size:12px;color:var(--muted)}main{padding:28px clamp(16px,3vw,40px);min-width:0}.heading{display:flex;gap:12px;justify-content:space-between;align-items:start;margin-bottom:20px}.pill{font-size:12px;padding:4px 9px;border-radius:7px;display:inline-block;background:var(--soft);color:var(--accent)}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:16px}.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.spread{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.note{border-left:3px solid #b1bd84;background:#f3f5ec;padding:12px 14px;font-size:13px}.error{border-color:#bb7154;background:#fcf0e8;color:#884b2e}#notice{padding:12px 15px;border-radius:9px;background:#edf2df;margin-bottom:18px;white-space:pre-wrap}.context{border-left:1px solid var(--line);background:#fafbf7;padding:25px 18px;min-width:0}.context summary{font-weight:700;margin-bottom:10px}.context .item{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere}.context .item.current{border-color:var(--accent);background:var(--soft)}.context small{display:block}.context hr{border:0;border-top:1px solid var(--line);margin:18px 0}.status{font-size:13px;margin:10px 0;white-space:pre-wrap}.mono{font-family:Consolas,monospace;font-size:13px;min-height:230px}.hide,[hidden]{display:none!important}.empty{text-align:center;padding:32px 16px}dialog{border:1px solid var(--line);border-radius:15px;padding:24px;width:min(680px,94vw);color:var(--ink);max-height:90vh;overflow:auto}dialog::backdrop{background:#173b3055}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:15px;border-radius:8px}a{color:var(--accent)}.version-button{font-size:13px;margin:5px 0;width:100%;text-align:left}.tools{padding-top:18px}#profile-form input[type=checkbox]{margin:0 7px 0 0}#versions{overflow-wrap:anywhere}
+@media(max-width:1100px){.app{grid-template-columns:180px minmax(0,1fr)}.sidebar{grid-row:1 / span 2}.context{grid-column:2;grid-row:1;border-left:0;border-bottom:1px solid var(--line);padding:14px 20px}main{grid-column:2}.context .item{width:auto;display:inline-block;margin-right:8px}.context details:not([open])>summary{margin-bottom:0}}
+@media(max-width:620px){.app{display:flex;flex-direction:column}.sidebar{padding:16px;border:0}.brand{margin-bottom:12px}.profile-card{padding:10px}.nav{display:flex;overflow:auto;margin-top:12px}.nav button{white-space:nowrap}.sidebar footer{display:none}.context{order:0;padding:12px 16px}main{order:1;padding:22px 16px}.heading{display:block}.heading .pill{margin-top:8px}.grid{grid-template-columns:1fr}.banner{padding:10px 16px}.card{padding:16px}.mono{min-height:270px}}
+</style>
+</head>
+<body>
+<div class="banner"><strong>本机资料库</strong>　自动保存草稿，确认后创建不可变版本。模型关闭；仅使用虚构或脱敏资料。本地档案不是登录账户。</div>
+<noscript>请启用 JavaScript。工作台只访问当前本机服务，不使用模型或外部账户。</noscript>
+<div class="app">
+<aside class="sidebar">
+ <div class="brand">Career<span>Agent</span></div>
+ <div class="profile-card"><label for="profile">当前本地档案</label><select id="profile"><option value="">选择档案</option></select><button id="new-profile">＋ 新建档案</button><button id="refresh">重新读取资料</button></div>
+ <nav class="nav" aria-label="工作台导航"><button data-view="resume" aria-current="page">▤　简历资料</button><button data-view="jd">▦　公司与岗位</button><button data-view="chat">◌　对话与分析</button><button data-view="compare">⇅　投递优先级</button><button data-view="actions">✓　行动与投递</button><button data-view="tools">◷　内置小工具</button></nav>
+ <footer><span class="pill">模型关闭</span><p>原件不保留<br>无跨设备同步<br>不用于共享电脑隔离</p><a href="/import" target="_blank" rel="noreferrer">旧文件导入页 ↗</a><br><a href="/workspace/prototype" target="_blank" rel="noreferrer">查看交互原型 ↗</a></footer>
+</aside>
+<main>
+ <header class="heading"><div><div class="eyebrow">YOUR CAREER WORKSPACE</div><h1 id="heading">让每份资料有据可查</h1><p class="muted" id="subtitle">先校对草稿，再确认一个可回看的版本。</p></div><span class="pill" id="save-badge">尚未选择资料</span></header>
+ <div id="notice" role="status" aria-live="polite">正在连接本机资料库……</div>
+ <section id="empty" class="card empty"><h2>从你的本地档案开始</h2><p class="muted">创建档案并确认留存范围后，才能保存简历与岗位资料。</p></section>
+ <section id="library" hidden>
+  <div class="card row spread"><div><h2 id="library-title">简历资料</h2><small id="library-count"></small></div><button id="new-document" class="primary">＋ 新建资料</button></div>
+  <section id="editor" class="card" hidden>
+   <div class="row spread"><h2 id="editor-heading">编辑草稿</h2><span id="revision" class="pill"></span></div>
+   <p class="note">约1秒无输入后自动保存。确认版本只固定这次资料内容，不等于核实能力。保存失败时请保留当前页面。</p>
+   <label for="doc-title">资料标题</label><input id="doc-title" maxlength="200">
+   <div class="grid">
+    <div class="jd-field"><label for="company">公司</label><input id="company" maxlength="200"></div>
+    <div class="jd-field"><label for="city">地点（未知可留空）</label><input id="city" maxlength="200"></div>
+    <div class="jd-field"><label for="direction">岗位方向</label><input id="direction" maxlength="200"></div>
+    <div><label for="source">资料来源（不填写个人路径）</label><input id="source" maxlength="1000"></div>
+    <div><label for="checked-on">人工核对日期</label><input id="checked-on" type="date"></div>
+    <div class="jd-field"><label for="deadline">岗位截止日期（未知留空）</label><input id="deadline" type="date"></div>
+   </div>
+   <label for="draft-text">校对文字（仅虚构或脱敏内容）</label><textarea id="draft-text" maxlength="60000" placeholder="粘贴已校对的简历或岗位文字。请移除联系方式、密钥和个人路径。"></textarea>
+   <p id="segments-note" class="muted"></p>
+   <details><summary>结构化资料（可选，用于后续规则分析）</summary><p class="muted">填写现有候选人/岗位 JSON 契约；暂时不会写也可以只确认文字版本。证据 verified 必须为 false。</p><label for="structured-json">结构化 JSON</label><textarea id="structured-json" class="mono" maxlength="60000" spellcheck="false"></textarea></details>
+   <div class="row tools"><button id="save-now" class="primary">立即保存草稿</button><button id="confirm-version">预览确认新版本</button><button id="save-copy">另存当前编辑为新资料</button><button id="fill-example">填入虚构示例</button></div>
+   <p class="status" id="save-status">尚未保存</p>
+  </section>
+ </section>
+ <section id="upcoming" class="card" hidden><h2>后续阶段接入</h2><p>当前正式工作台已接资料保存、版本与恢复。此处尚未接入分析、聊天、投递比较或计时；可以在交互原型中查看设计。</p><p class="note">不会用演示卡片伪装真实分析结果。</p></section>
+</main>
+<aside class="context"><details id="context" open><summary>当前资料与历史版本</summary><p id="owner" class="muted">未选择档案</p><div id="documents"></div><hr><h3>已确认版本</h3><div id="versions"><small>选择资料后显示。</small></div><p class="note">草稿会更新；历史版本不会被后续编辑覆盖。</p></details></aside>
+</div>
+<dialog id="profile-dialog" aria-labelledby="profile-title"><h2 id="profile-title">创建本地档案</h2><form id="profile-form"><label for="profile-label">档案代称（不要填写联系方式）</label><input id="profile-label" maxlength="80" required><p class="note">本机数据库会保留：校对文字、片段位置、结构化资料、草稿和历史版本。不保留上传原件。密钥不入库；本地档案不提供共享电脑上的安全隔离。</p><label><input id="storage-consent" type="checkbox" required>我同意在本机保存上述资料，并使用虚构或脱敏内容。</label><p id="profile-error" class="status error"></p><div class="row"><button type="button" id="profile-cancel">取消</button><button class="primary" id="profile-submit">确认创建档案</button></div></form></dialog>
+<dialog id="create-dialog" aria-labelledby="create-title"><h2 id="create-title">新建资料</h2><form id="create-form"><label for="new-title">资料标题</label><input id="new-title" maxlength="200" required><p>创建一个空白草稿后，可以编辑文字；输入将按本机留存约定自动保存。</p><p id="create-error" class="status error"></p><div class="row"><button type="button" id="create-cancel">取消</button><button class="primary" id="create-submit">创建并编辑</button></div></form></dialog>
+<dialog id="version-dialog" aria-labelledby="version-title"><h2 id="version-title">核对并确认新版本</h2><div id="version-preview"></div><p id="version-error" class="status error"></p><div class="row"><button id="version-cancel">取消</button><button id="version-submit" class="primary">确认创建版本</button></div></dialog>
+<dialog id="history-dialog" aria-labelledby="history-title"><h2 id="history-title">历史版本 · 只读</h2><div id="history-body"></div><button id="history-close">关闭</button></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const uid = () => crypto.randomUUID().replaceAll('-', '');
+const names = {resume:'简历资料', jd:'公司与岗位', chat:'对话与分析', compare:'投递优先级', actions:'行动与投递', tools:'内置小工具'};
+let profiles = [], documents = [], profileId = '', view = 'resume', current = null;
+let serial = 0, savedSerial = 0, revision = 0, saving = null, failedSave = null, timer = null, switching = false;
+let versionCommand = null, profileCommand = null, createCommand = null, copyCommand = null, copySerial = 0, copySource = '';
+
+function node(tag, text, cls) {
+ const n = document.createElement(tag);
+ if (text !== undefined) n.textContent = text;
+ if (cls) n.className = cls;
+ return n;
+}
+function showNotice(text, error=false) {
+ $('notice').textContent = text;
+ $('notice').classList.toggle('error', error);
+}
+async function api(path, payload) {
+ const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 12000);
+ try {
+  const response = await fetch('/workspace/api/' + path, {
+   method:payload === undefined ? 'GET' : 'POST',
+   headers:{'Content-Type':'application/json', 'X-CareerAgent-Workspace':'local-workbench'},
+   ...(payload === undefined ? {} : {body:JSON.stringify(payload)}), signal:controller.signal
+  });
+  const result = await response.json();
+  if (!response.ok) {
+   const error = new Error(result.detail || '请求未完成，请保留编辑后重试。');
+   error.httpStatus = response.status;
+   throw error;
+  }
+  return result;
+ } catch (error) {
+  if (error.name === 'AbortError' || error instanceof TypeError) throw new Error('本机服务未响应或连接中断；保存结果待核对，请保留编辑并重试同一操作。');
+  throw error;
+ } finally {clearTimeout(timeout);}
+}
+function status(text, error=false) {
+ $('save-status').textContent = text;
+ $('save-status').classList.toggle('error', error);
+ $('save-badge').textContent = text;
+}
+function readEditor() {
+ return {title:$('doc-title').value, text:$('draft-text').value,
+  segments:current.draft.body.segments, structured_json:$('structured-json').value,
+  metadata:{company:$('company').value, city:$('city').value, direction:$('direction').value,
+   source:$('source').value, checked_on:$('checked-on').value || null, deadline:$('deadline').value || null}};
+}
+function edited() {
+ serial++;
+ if([413,415,422].includes(failedSave?.errorStatus)) failedSave=null;
+ status('未保存 · 正在编辑');
+ clearTimeout(timer);
+ if (!failedSave) timer = setTimeout(() => {void flush();}, 1000);
+}
+async function flush() {
+ clearTimeout(timer);
+ if (!current) return true;
+ if (saving) return saving;
+ saving = (async () => {
+  while (failedSave || serial > savedSerial) {
+   const pending = failedSave || {serial, payload:{profile_id:profileId, document_id:current.document.id,
+     revision, body:readEditor(), operation_id:uid()}};
+   status('保存中……');
+   try {
+    const result = await api('drafts', pending.payload);
+    if (result.saved !== true || result.document_id !== current.document.id || result.revision !== pending.payload.revision + 1) {
+     throw new Error('保存响应未完成核对，请保留编辑后重试。');
+    }
+    revision = result.revision;
+    current.draft.body = pending.payload.body;
+    current.draft.revision = revision;
+    savedSerial = pending.serial;
+    failedSave = null;
+    $('revision').textContent = '草稿修订 ' + revision;
+   } catch (error) {
+    pending.errorStatus=error.httpStatus;
+    failedSave = pending;
+    status('保存失败 / 待核对 · 当前编辑保留', true);
+    showNotice(error.message + '\n可重试“立即保存草稿”；冲突时请“另存当前编辑为新资料”。', true);
+    return false;
+   }
+  }
+  status('已保存至本机 · 草稿修订 ' + revision);
+  const summary=documents.find(d=>d.id===current.document.id);
+  if(summary) Object.assign(summary,{title:current.draft.body.title,metadata:current.draft.body.metadata,revision});
+  renderNavigation();
+  showNotice('当前草稿已保存至本机。后续编辑不会覆盖已确认的历史版本。');
+  return true;
+ })();
+ try {return await saving;} finally {saving = null;}
+}
+async function switchSafely(action) {
+ if (switching) return;
+ switching = true;
+ for (const field of $('editor').querySelectorAll('input,textarea,button')) field.disabled = true;
+ try {if (await flush()) await action();}
+ catch (error) {showNotice(error.message, true);}
+ finally {
+  switching = false; $('profile').value = profileId;
+  for (const field of $('editor').querySelectorAll('input,textarea,button')) field.disabled = false;
+ }
+}
+async function loadOverview() {
+ documents = profileId ? (await api('overview', {profile_id:profileId})).documents : [];
+ renderNavigation();
+}
+function renderNavigation() {
+ $('profile').replaceChildren();
+ const empty = node('option','选择档案'); empty.value = ''; $('profile').append(empty);
+ for (const p of profiles) {const o=node('option',p.label); o.value=p.id; $('profile').append(o);}
+ $('profile').value = profileId;
+ $('heading').textContent = names[view];
+ for (const b of document.querySelectorAll('[data-view]')) {
+  if (b.dataset.view === view) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+ }
+ $('owner').textContent = profiles.find(p=>p.id===profileId)?.label || '未选择档案';
+ const available = profileId && ['resume','jd'].includes(view);
+ $('library').hidden = !available;
+ $('upcoming').hidden = !profileId || !!available;
+ $('empty').hidden = !!profileId;
+ $('library-title').textContent = names[view];
+ const items = documents.filter(d=>d.kind===view);
+ $('library-count').textContent = items.length + '份资料 · 每份保留独立草稿和版本';
+ $('documents').replaceChildren();
+ if (!items.length) $('documents').append(node('small',available ? '暂无资料，请新建。' : '切到简历或岗位查看资料。'));
+ for (const d of items) {
+  const b=node('button',undefined,'item'+(current?.document.id===d.id?' current':''));
+  b.append(node('strong',d.title),node('small',(d.kind==='jd' ? (d.metadata.company||'公司待填写')+' · ' : '')+d.version_count+'个版本'));
+  b.onclick=()=>switchSafely(()=>loadDocument(d.id));
+  $('documents').append(b);
+ }
+ $('editor').hidden = !available || !current || current.document.kind!==view;
+ renderVersions();
+}
+function renderVersions() {
+ const root=$('versions'); root.replaceChildren();
+ if (!current || current.document.kind!==view) {root.append(node('small','选择资料后显示。'));return;}
+ if (!current.versions.length) root.append(node('small','暂无版本；保存草稿后可确认新版本。'));
+ for (const version of current.versions) {
+  const b=node('button',undefined,'version-button');
+  b.append(node('strong','V'+version.number+' · '+version.body.title),node('small',version.analysis_ready?'结构已校验 · 证据仍待核实':'文字版本 · 尚不能规则分析'));
+  b.onclick=()=>showHistory(version);
+  root.append(b);
+ }
+}
+async function loadDocument(id) {
+ const result=await api('document',{profile_id:profileId,document_id:id});
+ displayDocument(result);
+}
+function displayDocument(result) {
+ current=result; revision=result.draft.revision; serial=0; savedSerial=0; failedSave=null;
+ const b=result.draft.body;
+ for (const [id,value] of Object.entries({'doc-title':b.title,'draft-text':b.text,'structured-json':b.structured_json,
+  company:b.metadata.company,city:b.metadata.city,direction:b.metadata.direction,source:b.metadata.source,
+  'checked-on':b.metadata.checked_on||'','deadline':b.metadata.deadline||''})) $(id).value=value;
+ for (const field of document.querySelectorAll('.jd-field')) field.hidden=result.document.kind!=='jd';
+ $('segments-note').textContent=b.segments.length?'保留 '+b.segments.length+' 个资料片段位置；此处修改校对文字不改写原片段。':'当前为手动文字，暂无原始片段。';
+ $('editor-heading').textContent=result.document.kind==='resume'?'简历草稿':'岗位 / JD 草稿';
+ $('revision').textContent='草稿修订 '+revision;
+ status('已从本机读取 · 草稿修订 '+revision);
+ renderNavigation();
+}
+function previewBody(root, body) {
+ root.replaceChildren(node('h3',body.title));
+ root.append(node('p','来源：'+(body.metadata.source||'未填写')+'；核对日期：'+(body.metadata.checked_on||'未知')));
+ if (body.metadata.company) root.append(node('p','公司：'+body.metadata.company+'；地点：'+(body.metadata.city||'未知')+'；截止：'+(body.metadata.deadline||'未知')));
+ root.append(node('pre',body.text||'（无校对文字）'));
+ if (body.structured_json) root.append(node('h3','结构化资料'),node('pre',body.structured_json));
+ root.append(node('p','固定内容不代表核实能力，也不证明当前招聘有效。','note'));
+}
+function showHistory(version) {
+ $('history-title').textContent='历史 V'+version.number+' · 只读';
+ previewBody($('history-body'),version.body);
+ $('history-dialog').showModal();
+}
+async function refreshAll() {
+ const nextProfiles=(await api('profiles')).profiles;
+ const nextId=nextProfiles.some(p=>p.id===profileId)?profileId:nextProfiles[0]?.id||'';
+ const nextDocuments=nextId?(await api('overview',{profile_id:nextId})).documents:[];
+ const result=current&&nextId===profileId&&nextDocuments.some(d=>d.id===current.document.id)?
+  await api('document',{profile_id:nextId,document_id:current.document.id}):null;
+ profiles=nextProfiles;profileId=nextId;documents=nextDocuments;
+ if(result) displayDocument(result);
+ else {current=null;serial=savedSerial=0;failedSave=null;renderNavigation();status('尚未选择资料');}
+ showNotice(profileId?'已连接本机资料库。请选择或创建资料；输入后自动保存草稿。':'请先创建本地档案，并确认资料留存范围。');
+}
+function emptyBody(title) {return {title,text:'',segments:[],structured_json:'',metadata:{company:'',city:'',direction:'',source:'',checked_on:null,deadline:null}};}
+function setModalBusy(dialog, busy) {for(const b of $(dialog).querySelectorAll('button')) b.disabled=busy;}
+
+$('new-profile').onclick=()=>switchSafely(async()=>{if(!profileCommand){$('profile-form').reset();$('profile-error').textContent='';}$('profile-dialog').showModal();});
+$('profile-cancel').onclick=()=>$('profile-dialog').close();
+$('profile-form').onsubmit=async e=>{
+ e.preventDefault();
+ if (!profileCommand) profileCommand={label:$('profile-label').value,storage_consent:$('storage-consent').checked,operation_id:uid()};
+ setModalBusy('profile-dialog',true);
+ try {
+  const p=await api('profiles',profileCommand);
+  const nextProfiles=(await api('profiles')).profiles;
+  const nextDocuments=(await api('overview',{profile_id:p.id})).documents;
+  profiles=nextProfiles;profileId=p.id;documents=nextDocuments;current=null;serial=savedSerial=0;failedSave=null;
+  renderNavigation();status('尚未选择资料');showNotice('本地档案已创建，当前档案资料按留存约定保存。');
+  $('profile-dialog').close();profileCommand=null;
+ }
+ catch(error){
+  $('profile-error').textContent=error.message+' 如结果待核对，重试将使用同一操作标识。';
+  if(error.httpStatus===422) profileCommand=null;
+ }
+ finally{setModalBusy('profile-dialog',false);}
+};
+$('profile').onchange=e=>{const next=e.target.value;return switchSafely(async()=>{
+ showNotice('正在读取所选档案；读取成功前，当前资料仍属于原档案。');
+ const nextDocuments=next?(await api('overview',{profile_id:next})).documents:[];
+ profileId=next;documents=nextDocuments;current=null;serial=savedSerial=0;failedSave=null;
+ renderNavigation();status('尚未选择资料');showNotice(next?'已切换档案，资料归属以当前档案为准。':'未选择档案。');
+});};
+$('refresh').onclick=()=>switchSafely(refreshAll);
+for (const b of document.querySelectorAll('[data-view]')) b.onclick=()=>switchSafely(async()=>{
+ const nextDocuments=profileId?(await api('overview',{profile_id:profileId})).documents:[];
+ view=b.dataset.view;documents=nextDocuments;current=null;serial=savedSerial=0;failedSave=null;
+ renderNavigation();status('尚未选择资料');
+});
+$('new-document').onclick=()=>switchSafely(async()=>{if(!createCommand){$('create-form').reset();$('create-error').textContent='';}$('create-title').textContent='新建'+(view==='resume'?'简历资料':'岗位资料');$('create-dialog').showModal();});
+$('create-cancel').onclick=()=>$('create-dialog').close();
+$('create-form').onsubmit=async e=>{
+ e.preventDefault();
+ if(!createCommand) createCommand={profile_id:profileId,kind:view,body:emptyBody($('new-title').value),operation_id:uid()};
+ setModalBusy('create-dialog',true);
+ try {
+  const r=await api('documents',createCommand);
+  const nextDocuments=(await api('overview',{profile_id:createCommand.profile_id})).documents;
+  const result=await api('document',{profile_id:createCommand.profile_id,document_id:r.document_id});
+  profileId=createCommand.profile_id;view=createCommand.kind;current=null;
+  documents=nextDocuments;displayDocument(result);
+  $('create-dialog').close();createCommand=null;
+  showNotice('原请求的草稿已创建，当前显示其所属档案。编辑内容会按约定自动保存到本机。');
+ }
+ catch(error){$('create-error').textContent=error.message+' 如结果待核对，重试将使用同一操作标识。';if(error.httpStatus===422) createCommand=null;}
+ finally{setModalBusy('create-dialog',false);}
+};
+for (const id of ['doc-title','draft-text','structured-json','company','city','direction','source','checked-on','deadline']) $(id).oninput=edited;
+$('save-now').onclick=()=>{void flush();};
+$('save-copy').onclick=async()=>{
+ if (switching || !current) return;
+ switching=true;clearTimeout(timer);
+ for (const field of $('editor').querySelectorAll('input,textarea,button')) field.disabled=true;
+ if(saving) await saving;
+ try {
+  if (!copyCommand) {
+   copyCommand={profile_id:profileId,kind:current.document.kind,body:readEditor(),operation_id:uid()};
+   copyCommand.body.title+='（编辑副本）';
+   copySerial=serial;copySource=current.document.id;
+  }
+  const r=await api('documents',copyCommand);
+  if(copySource!==current.document.id || copySerial!==serial || profileId!==copyCommand.profile_id) {
+   await loadOverview();
+   copyCommand=null;
+   showNotice('先前的另存请求已完成；当前较新的编辑仍保留，未用旧副本覆盖。可再次另存最新内容。');
+   return;
+  }
+  const nextDocuments=(await api('overview',{profile_id:copyCommand.profile_id})).documents;
+  const result=await api('document',{profile_id:copyCommand.profile_id,document_id:r.document_id});
+  profileId=copyCommand.profile_id;view=copyCommand.kind;documents=nextDocuments;
+  failedSave=null;serial=savedSerial=0;
+  displayDocument(result);
+  copyCommand=null;
+  showNotice('当前编辑已另存为新资料，原资料没有被覆盖。');
+ }catch(error){if(error.httpStatus===422) copyCommand=null;showNotice(error.message,true);}finally{
+  switching=false;
+  for (const field of $('editor').querySelectorAll('input,textarea,button')) field.disabled=false;
+ }
+};
+$('confirm-version').onclick=()=>switchSafely(async()=>{
+ versionCommand={profile_id:profileId,document_id:current.document.id,revision,confirmed:true,operation_id:uid()};
+ previewBody($('version-preview'),current.draft.body);$('version-error').textContent='';$('version-dialog').showModal();
+});
+$('version-cancel').onclick=()=>$('version-dialog').close();
+$('version-submit').onclick=async()=>{
+ setModalBusy('version-dialog',true);
+ try {
+  const r=await api('versions',versionCommand);
+  await loadDocument(current.document.id);await loadOverview();
+  $('version-dialog').close();versionCommand=null;
+  showNotice('V'+r.number+'已保存。'+(r.analysis_ready?'结构已校验；证据仍待核实。':'当前仅文字版本，后续分析需补充结构化资料。'));
+ }catch(error){$('version-error').textContent=error.message;}
+ finally{setModalBusy('version-dialog',false);}
+};
+$('history-close').onclick=()=>$('history-dialog').close();
+$('fill-example').onclick=()=>{
+ const resume=current.document.kind==='resume';
+ $('draft-text').value=resume?'虚构候选人：完成Python基础练习，正在学习接口开发。':'虚构岗位：Python后端开发。需要Python和SQL；资格要求待核实。';
+ $('structured-json').value=JSON.stringify(resume?{username:'synthetic_candidate',evidence:[{evidence_id:'ev_python',skill_id:'python',description:'完成Python基础练习',level:'practice',source:'人工虚构练习记录',verified:false}]}:{job_id:'synthetic_job',title:'Python后端开发',requirements:[{requirement_id:'req_python',skill_id:'python',description:'Python开发',category:'required',priority:2},{requirement_id:'req_sql',skill_id:'sql',description:'SQL基础',category:'required',priority:2}]},null,2);
+ $('source').value='人工虚构验收资料';
+ if(!resume){$('company').value='青禾科技（虚构）';$('city').value='广州';$('direction').value='Python后端';}
+ edited();showNotice('已填入虚构示例，即将按草稿规则自动保存；这不是用户真实能力证明。');
+};
+window.addEventListener('beforeunload',e=>{if(saving||failedSave||serial>savedSerial){e.preventDefault();e.returnValue='';}});
+if(matchMedia('(max-width:1100px)').matches)$('context').open=false;
+refreshAll().catch(error=>showNotice(error.message+' 可点击“重新读取资料”重试。',true));
+</script>
+</body>
+</html>

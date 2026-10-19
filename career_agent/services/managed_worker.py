@@ -7,18 +7,30 @@ import uvicorn
 
 from career_agent.cli.start_services import READY_MARKER
 from career_agent.services.private_case_runner import SafeArgumentParser
+from career_agent.services.workspace import WorkspaceConfig, install_workspace
 
 
 def build_app(args):
+    raw_config = getattr(args, "workspace_config", None)
+    config = WorkspaceConfig.decode(raw_config) if raw_config is not None else None
+    if config is not None and (config.port(args.service) != args.port
+                              or (args.service == "import" and config.model_enabled != args.enable_model_format)):
+        raise ValueError("页面启动配置不一致。")
     if args.service == "demo":
-        from career_agent.services.api_app import app
-        return app
-    if args.service == "import":
+        from career_agent.services.api_app import create_app
+        app = create_app()
+    elif args.service == "import":
         from career_agent.services.file_import_server import create_import_app
-        return create_import_app(port=args.port, enable_model_format=args.enable_model_format)
-    from career_agent.services.private_case_runner import load_private_case
-    from career_agent.services.private_case_server import create_private_app
-    return create_private_app(load_private_case(args.case_file), port=args.port)
+        app = create_import_app(port=args.port, enable_model_format=args.enable_model_format,
+                                workspace_enabled=getattr(args, "workspace", False),
+                                workspace_data_dir=getattr(args, "workspace_data_dir", None))
+    else:
+        from career_agent.services.private_case_runner import load_private_case
+        from career_agent.services.private_case_server import create_private_app
+        app = create_private_app(load_private_case(args.case_file), port=args.port)
+    if config is not None:
+        install_workspace(app, config, args.service)
+    return app
 
 
 class ReadyServer(uvicorn.Server):
@@ -42,6 +54,9 @@ def main(argv=None):
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--case-file")
     parser.add_argument("--enable-model-format", action="store_true")
+    parser.add_argument("--workspace-config")
+    parser.add_argument("--workspace", action="store_true")
+    parser.add_argument("--workspace-data-dir")
     try:
         args = parser.parse_args(argv)
         app = build_app(args)
