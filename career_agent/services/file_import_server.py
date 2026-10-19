@@ -33,13 +33,16 @@ async def _read_upload(request, limit=MAX_FILE_BYTES):
     return bytes(body)
 
 
-def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled=False, workspace_data_dir=None):
+def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled=False, workspace_data_dir=None,
+                      workspace_chat_mode="disabled", chat_provider=None, chat_timeout=25):
     if type(port) is not int or not 1 <= port <= 65535:
         raise PrivateCaseError("端口无效。")
     if type(enable_model_format) is not bool:
         raise PrivateCaseError("模型格式化开关无效。")
     if type(workspace_enabled) is not bool or (workspace_data_dir is not None and not workspace_enabled):
         raise PrivateCaseError("须显式启用工作台后才可指定资料目录。")
+    if workspace_chat_mode not in {"disabled", "fixture", "qwen"} or (workspace_chat_mode != "disabled" and not workspace_enabled):
+        raise PrivateCaseError("聊天模式须配合工作台显式启用。")
     if workspace_data_dir is not None and not str(workspace_data_dir).strip():
         raise PrivateCaseError("资料目录不能为空。")
     app = FastAPI(title="CareerAgent Local Text Import", docs_url=None, redoc_url=None, openapi_url=None)
@@ -177,7 +180,8 @@ def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled
     if workspace_enabled:
         from career_agent.workbench.api import install_workbench
         from career_agent.workbench.storage import WorkspaceStore, default_data_dir
-        install_workbench(app, WorkspaceStore(workspace_data_dir if workspace_data_dir is not None else default_data_dir()))
+        install_workbench(app, WorkspaceStore(workspace_data_dir if workspace_data_dir is not None else default_data_dir()), busy,
+                          workspace_chat_mode, chat_provider, chat_timeout)
     return app
 
 
@@ -187,16 +191,18 @@ def main(argv=None):
     parser.add_argument("--enable-model-format",action="store_true",help="允许确认后将脱敏校对文字发送到已有千问服务（产生API用量）。")
     parser.add_argument("--workspace", action="store_true", help="启用本机工作台与SQLite保存；不启用聊天模型。")
     parser.add_argument("--workspace-data-dir", help="工作台资料目录；默认本机LOCALAPPDATA下CareerAgent目录。")
+    parser.add_argument("--workspace-chat-mode", choices=("disabled", "fixture", "qwen"), default="disabled", help="独立聊天开关：关闭/本机替身/千问（每次发送仍须预览确认，可能收费）。")
     try:
         args = parser.parse_args(argv)
         app = create_import_app(port=args.port, enable_model_format=args.enable_model_format,
-                                workspace_enabled=args.workspace, workspace_data_dir=args.workspace_data_dir)
+                                workspace_enabled=args.workspace, workspace_data_dir=args.workspace_data_dir,
+                                workspace_chat_mode=args.workspace_chat_mode)
     except ValueError:
         print("启动失败：参数无效，使用 --help 查看用法。", file=sys.stderr)
         return 2
     print(f"本机文件导入：http://127.0.0.1:{args.port}/import；按 Ctrl+C 停止。")
     if args.workspace:
-        print(f"本机工作台：http://127.0.0.1:{args.port}/workspace；仅在明确保存后留存资料，模型关闭。")
+        print(f"本机工作台：http://127.0.0.1:{args.port}/workspace；聊天模式：{args.workspace_chat_mode}，每次发送另行确认。")
     print("先用虚构或脱敏文件；无身份验证，不用于共享电脑、公网或代理。旧导入页分析不保存；工作台保存须显式启用并确认留存范围。")
     if args.enable_model_format:
         print("已启用可选千问 JSON 整理；仅点击并同意外发后发送校对文字，可能产生费用，结果待复核。")

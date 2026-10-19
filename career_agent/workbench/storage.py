@@ -12,7 +12,7 @@ from uuid import uuid4
 from career_agent.workbench.models import validate_snapshot
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class StoreError(ValueError):
@@ -99,6 +99,10 @@ class WorkspaceStore:
 
     def _migrate(self, db, version):
         """每次升级在同一事务内执行；未来迁移仍须先备份，不使用executescript隐式提交。"""
+        if version == 1:
+            from career_agent.workbench.chat_storage import migrate_chat
+            migrate_chat(db)
+            return
         if version != 0:
             raise StoreError("没有对应的资料库升级路径。")
         statements = [
@@ -129,6 +133,8 @@ class WorkspaceStore:
         ]
         for statement in statements:
             db.execute(statement)
+        from career_agent.workbench.chat_storage import migrate_chat
+        migrate_chat(db)
 
     @staticmethod
     def _profile(db, profile_id):
@@ -251,3 +257,81 @@ class WorkspaceStore:
         """仅供服务启动时调用；不自动重发此前运行中的请求。"""
         with self.transaction(write=True) as db:
             db.execute("UPDATE runs SET status='interrupted' WHERE status='running'")
+
+    def check_extract_scope(self, request):
+        with self.transaction() as db:
+            self._document(db, request.profile_id, request.document_id)
+            row = db.execute("SELECT revision FROM drafts WHERE document_id=?", (request.document_id,)).fetchone()
+            if row[0] != request.revision:
+                raise StoreError("草稿已改变，请重新读取并校对后再提取。", 409)
+
+    def analysis_catalog(self, profile_id):
+        with self.transaction() as db:
+            self._profile(db, profile_id)
+            return [{**dict(row), "body": json.loads(row["body"]), "analysis_ready": bool(row["analysis_ready"])}
+                    for row in db.execute("""SELECT v.*,d.kind FROM versions v JOIN documents d ON d.id=v.document_id
+                        WHERE v.profile_id=? ORDER BY d.created,d.id,v.number DESC""", (profile_id,))]
+
+    def analyse_versions(self, request):
+        from career_agent.imports.text_json_formatter import read_json
+        from career_agent.services.private_case_runner import analyse_private_case, validate_private_case
+
+        def operation(db):
+            self._profile(db, request.profile_id)
+            snapshots = []
+            for version_id, kind in [(request.resume_version_id, "resume"), *[(v, "jd") for v in request.job_version_ids]]:
+                row = db.execute("""SELECT v.*,d.kind FROM versions v JOIN documents d ON d.id=v.document_id
+                    WHERE v.id=? AND v.profile_id=?""", (version_id, request.profile_id)).fetchone()
+                if row is None:
+                    raise StoreError("未找到当前档案的分析版本。", 404)
+                body = json.loads(row["body"])
+                if row["kind"] != kind or not row["analysis_ready"] or not validate_snapshot(kind, body):
+                    raise StoreError("请选择已确认且结构可分析的简历及岗位版本。", 422)
+                snapshots.append({"version_id": row["id"], "document_id": row["document_id"],
+                                  "number": row["number"], "kind": kind, "body": body})
+            cases = []
+            for index, job in enumerate(snapshots[1:]):
+                case = {"case_id": "workspace_case_" + str(index + 1), "data_kind": request.data_kind,
+                        "candidate": read_json(snapshots[0]["body"]["structured_json"]),
+                        "job": read_json(job["body"]["structured_json"])}
+                validate_private_case(case)
+                cases.append(case)
+            # 全批次完成校验后才计算和写入；报告与一次性回执共享事务。
+            reports = [analyse_private_case(case) for case in cases]
+            analysis_id, timestamp = uuid4().hex, now()
+            context = {"kind": "rule_analysis", "engine_version": "workspace_rules_v1", "data_kind": request.data_kind,
+                       "calculated_at": timestamp, "snapshots": snapshots,
+                       "qualification_status": "unverified"}
+            db.execute("INSERT INTO runs VALUES(?,?,?,?,?,?)",
+                       (analysis_id, request.profile_id, "completed", encode(context), encode(reports), timestamp))
+            return {"analysis_id": analysis_id, "saved": True, "status": "completed"}
+        try:
+            return self._write("analyse_versions", request.model_dump(), operation)
+        except StoreError:
+            raise
+        except ValueError:
+            raise StoreError("分析资料未通过校验，请检查匿名标识、结构化资料及待核实证据。", 422) from None
+
+    def analysis_history(self, profile_id):
+        with self.transaction() as db:
+            self._profile(db, profile_id)
+            result = []
+            for row in db.execute("SELECT * FROM runs WHERE profile_id=? ORDER BY created DESC,id", (profile_id,)):
+                context = json.loads(row["context"])
+                if context.get("kind") == "rule_analysis":
+                    result.append({"analysis_id": row["id"], "status": row["status"], "created": row["created"],
+                                   "titles": [s["body"]["title"] + " · V" + str(s["number"]) for s in context["snapshots"]]})
+            return result
+
+    def analysis(self, profile_id, analysis_id):
+        with self.transaction() as db:
+            row = db.execute("SELECT * FROM runs WHERE id=? AND profile_id=?", (analysis_id, profile_id)).fetchone()
+            if row is None or json.loads(row["context"]).get("kind") != "rule_analysis":
+                raise StoreError("未找到当前档案的分析记录。", 404)
+            result = dict(row)
+            result["context"] = json.loads(row["context"])
+            result["result"] = json.loads(row["result"]) if row["result"] else None
+            result["historical_inputs"] = any(db.execute(
+                "SELECT 1 FROM versions WHERE document_id=? AND number>?", (s["document_id"], s["number"])
+            ).fetchone() is not None for s in result["context"]["snapshots"])
+            return result

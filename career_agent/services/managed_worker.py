@@ -23,7 +23,8 @@ def build_app(args):
         from career_agent.services.file_import_server import create_import_app
         app = create_import_app(port=args.port, enable_model_format=args.enable_model_format,
                                 workspace_enabled=getattr(args, "workspace", False),
-                                workspace_data_dir=getattr(args, "workspace_data_dir", None))
+                                workspace_data_dir=getattr(args, "workspace_data_dir", None),
+                                workspace_chat_mode=getattr(args, "workspace_chat_mode", "disabled"))
     else:
         from career_agent.services.private_case_runner import load_private_case
         from career_agent.services.private_case_server import create_private_app
@@ -57,6 +58,7 @@ def main(argv=None):
     parser.add_argument("--workspace-config")
     parser.add_argument("--workspace", action="store_true")
     parser.add_argument("--workspace-data-dir")
+    parser.add_argument("--workspace-chat-mode", choices=("disabled", "fixture", "qwen"), default="disabled")
     try:
         args = parser.parse_args(argv)
         app = build_app(args)

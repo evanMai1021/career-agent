@@ -110,6 +110,77 @@ class ConfirmVersion(DocumentScope):
     operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class ExtractScope(DocumentScope):
+    revision: int = Field(ge=0)
+
+
+class AnalyseVersions(Scope):
+    resume_version_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    job_version_ids: list[str] = Field(min_length=1, max_length=20)
+    data_kind: Literal["synthetic_private_test", "real_source_sanitized_draft"]
+    analysis_confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def unique_jobs(self):
+        import re
+        if len(set(self.job_version_ids)) != len(self.job_version_ids) or any(
+            re.fullmatch(r"[a-f0-9]{32}", value) is None for value in self.job_version_ids
+        ):
+            raise ValueError("请选择不重复的岗位版本。")
+        return self
+
+
+class AnalysisScope(Scope):
+    analysis_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class NewConversation(AnalysisScope):
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ConversationScope(Scope):
+    conversation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class PreviewChat(ConversationScope):
+    text: str = Field(min_length=1, max_length=2000)
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def safe_message(self):
+        if not self.text.strip() or find_sensitive_kinds(self.text):
+            raise ValueError("请使用脱敏问题。")
+        _validate_text_safety(self.text)
+        return self
+
+
+class SendChat(ConversationScope):
+    preview_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class CancelChat(ConversationScope):
+    run_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class AcceptProposal(ConversationScope):
+    proposal_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    title: str = Field(min_length=1, max_length=200)
+    detail: str = Field(min_length=1, max_length=2000)
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def safe_action(self):
+        if not self.title.strip() or not self.detail.strip() or find_sensitive_kinds([self.title, self.detail]):
+            raise ValueError("行动内容须脱敏且不能为空。")
+        _validate_text_safety([self.title, self.detail])
+        return self
+
+
 def validate_snapshot(kind, body):
     """可确认纯文字版本；若填写结构化资料，必须符合旧核心契约。"""
     body = DocumentBody.model_validate(body)

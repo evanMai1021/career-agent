@@ -35,6 +35,7 @@ class ServiceSpec:
     workspace: WorkspaceConfig | None = None
     workbench_enabled: bool = False
     workbench_data_dir: str | None = None
+    workspace_chat_mode: str = "disabled"
 
     @property
     def url(self):
@@ -52,6 +53,9 @@ class OwnedChild:
 def build_plan(args):
     workbench = getattr(args, "workspace", False)
     data_dir = getattr(args, "workspace_data_dir", None)
+    chat_mode = getattr(args, "workspace_chat_mode", "disabled")
+    if chat_mode not in {"disabled", "fixture", "qwen"} or (chat_mode != "disabled" and not workbench):
+        raise LaunchError("聊天模式须配合 --workspace 使用。")
     if type(workbench) is not bool or (data_dir is not None and not workbench):
         raise LaunchError("资料目录须配合 --workspace 使用。")
     if data_dir is not None:
@@ -67,7 +71,7 @@ def build_plan(args):
     specs = [ServiceSpec("demo", "演示页", args.demo_port, "/demo"),
              ServiceSpec("import", "求职工作台" if workbench else "文件导入页", args.import_port,
                          "/workspace" if workbench else "/import", enable_model_format=args.enable_model_format,
-                         workbench_enabled=workbench, workbench_data_dir=data_dir)]
+                         workbench_enabled=workbench, workbench_data_dir=data_dir, workspace_chat_mode=chat_mode)]
     if args.case_file is not None:
         if not args.case_file.strip():
             raise LaunchError("私有案例路径不能为空。")
@@ -105,6 +109,8 @@ def child_command(spec):
         command.append("--enable-model-format")
     if spec.workbench_enabled:
         command.append("--workspace")
+        if spec.workspace_chat_mode != "disabled":
+            command.extend(["--workspace-chat-mode", spec.workspace_chat_mode])
         if spec.workbench_data_dir is not None:
             command.extend(["--workspace-data-dir", spec.workbench_data_dir])
     if spec.workspace is not None:
@@ -248,6 +254,7 @@ def main(argv=None):
     parser.add_argument("--enable-model-format", action="store_true", help="允许导入页在另行确认外发后整理 JSON，可能收费。")
     parser.add_argument("--workspace", action="store_true", help="在导入服务启用求职工作台与SQLite保存，聊天模型关闭。")
     parser.add_argument("--workspace-data-dir", help="工作台资料目录；仅配合 --workspace 使用。")
+    parser.add_argument("--workspace-chat-mode", choices=("disabled", "fixture", "qwen"), default="disabled", help="独立聊天开关；qwen每次确认后外发且可能收费，fixture不联网。")
     try:
         args = parser.parse_args(argv)
         specs = build_plan(args)
@@ -260,7 +267,7 @@ def main(argv=None):
     print("仅用于本机虚构／脱敏资料，无身份验证，不用于共享电脑、公网、代理或端口转发。", flush=True)
     print("模型整理：" + ("已允许；仍须在导入页明确同意外发，可能产生费用。" if args.enable_model_format else "关闭；不需要密钥。"), flush=True)
     if args.workspace:
-        print("工作台保存：已启用SQLite；首次保存须确认本机留存范围。工作台聊天模型尚未接入。", flush=True)
+        print(f"工作台保存：已启用SQLite；聊天模式：{args.workspace_chat_mode}，每次发送另行确认。", flush=True)
     stop_event = threading.Event()
     with shutdown_signals(stop_event):
         return run_services(specs, stop_event)

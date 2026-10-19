@@ -18,7 +18,7 @@ from career_agent.services.file_import_server import create_import_app
 from career_agent.workbench.models import (
     ConfirmVersion, CreateDocument, CreateProfile, DocumentBody, SaveDraft,
 )
-from career_agent.workbench.storage import StoreError, WorkspaceStore
+from career_agent.workbench.storage import SCHEMA_VERSION, StoreError, WorkspaceStore
 
 
 def key():
@@ -156,7 +156,7 @@ class StoreTests(unittest.TestCase):
         def broken_migration(store, db, version):
             db.execute("CREATE TABLE migration_incomplete(id TEXT)")
             raise sqlite3.OperationalError("synthetic upgrade error")
-        with patch("career_agent.workbench.storage.SCHEMA_VERSION", 2), \
+        with patch("career_agent.workbench.storage.SCHEMA_VERSION", SCHEMA_VERSION + 1), \
              patch.object(WorkspaceStore, "_migrate", broken_migration), self.assertRaises(StoreError):
             WorkspaceStore(self.tmp.name)
         backups = list(Path(self.tmp.name).glob("*.backup-*"))
@@ -164,7 +164,7 @@ class StoreTests(unittest.TestCase):
         with closing(sqlite3.connect(backups[0])) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0], 1)
         with self.store.connection() as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='migration_incomplete'").fetchone())
         self.assertEqual(len(WorkspaceStore(self.tmp.name).overview(self.profile)), 1)
 
