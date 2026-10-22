@@ -1,0 +1,32 @@
+[
+  {
+    "file": "jd-backend.json",
+    "title": "Python后端",
+    "company": "青禾（虚构）",
+    "direction": "Python后端",
+    "city": "广州",
+    "source": "人工虚构演示资料，非实际招聘",
+    "checked_on": "2026-10-22",
+    "deadline": "2026-10-25"
+  },
+  {
+    "file": "jd-application.json",
+    "title": "AI应用",
+    "company": "青禾（虚构）",
+    "direction": "AI应用",
+    "city": "深圳",
+    "source": "人工虚构演示资料，非实际招聘",
+    "checked_on": "2026-10-22",
+    "deadline": "2026-10-28"
+  },
+  {
+    "file": "jd-platform.json",
+    "title": "AI平台",
+    "company": "云舟（虚构）",
+    "direction": "AI平台",
+    "city": "",
+    "source": "人工虚构演示资料，非实际招聘",
+    "checked_on": "2026-10-22",
+    "deadline": null
+  }
+]

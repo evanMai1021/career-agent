@@ -39,7 +39,7 @@ async function mount(save, scenario={}) {
     throw new Error('unexpected fixture request');
   };
   const context=vm.createContext({document:{getElementById:id=>(nodes[id]??=element()),createElement:element,querySelectorAll:()=>[]},
-    window:{addEventListener:(name,fn)=>{events[name]=fn;}},fetch,AbortController,TextEncoder,TypeError,crypto:{randomUUID:()=>String(++next).padStart(32,'0')},
+    window:{addEventListener:(name,fn)=>{events[name]=fn;}},fetch,AbortController,TextEncoder,TypeError,performance:{now:()=>scenario.clock?.()??0},crypto:{randomUUID:()=>String(++next).padStart(32,'0')},
     matchMedia:()=>({matches:false}),setTimeout:(fn,delay)=>{const id=++next;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id)});
   await vm.runInContext(script,context);
   async function settle(){for(let i=0;i<25;i++)await Promise.resolve();}
@@ -221,4 +221,107 @@ test('发送预览的晚响应不能把原档案内容显示为新会话预览',
  release();await running;
  assert.equal(view.nodes['chat-dialog'].open,false);assert.equal(vm.runInContext('chatSendCommand',view.context),null);
  assert.equal(view.nodes['chat-payload'].textContent,'');
+});
+
+test('岗位状态必须明确确认，断连重试保持原操作且不刷新新档案',async()=>{
+ const writes=[];let release;
+ const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/job-state')){writes.push(JSON.parse(options.body));if(writes.length===1)throw new TypeError('offline');return new Promise(resolve=>{release=()=>resolve(ok({saved:true,revision:1}));});}return null;
+ }});
+ vm.runInContext("view='actions';presentWorkflow('job-state',{profile_id:'profile-a',document_id:'job-a',revision:0,availability:'open',application_status:'已投递',confirmed:true,operation_id:'fixed-op'},'确认投递',{原状态:'未投递',新状态:'已投递'})",view.context);
+ assert.equal(writes.length,0);assert.equal(view.nodes['workflow-dialog'].open,true);
+ await view.nodes['workflow-submit'].onclick();assert.match(view.nodes['workflow-error'].textContent,/中断|未响应/);
+ const running=view.nodes['workflow-submit'].onclick();await view.settle();vm.runInContext("profileId='profile-b'",view.context);release();await running;
+ assert.deepEqual(writes[0],writes[1]);assert.equal(view.requests.filter(r=>r.url.endsWith('/jobs')).length,0);
+});
+
+function gapFixture(){return {preview_id:'gap-preview',items:[{key:'verify:python',title:'核对Python',detail:'人工核对来源',job_version_ids:['v-a','v-b'],job_titles:['岗位A · V1','岗位B · V1'],existing_action_id:null},{key:'collect:sql',title:'补充SQL',detail:'人工补充来源',job_version_ids:['v-a'],job_titles:['岗位A · V1'],existing_action_id:null}]};}
+test('共享行动预览只保存预览，确认只写入勾选的编辑内容',async()=>{
+ const writes=[];const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/task-preview'))return ok(gapFixture());if(url.endsWith('/task-confirm')){writes.push(JSON.parse(options.body));return ok({saved:true,action_ids:['task-a']});}return null;
+ }});
+ vm.runInContext("view='compare';comparisonCurrent={id:'comparison-a'}",view.context);await vm.runInContext("previewGapTasks('comparison-a')",view.context);
+ assert.equal(writes.length,0);vm.runInContext("gapRows[0].title.value='编辑后的共同任务';gapRows[1].check.checked=false",view.context);await view.nodes['gap-submit'].onclick();
+ assert.equal(writes.length,1);assert.equal(writes[0].items.length,1);assert.equal(writes[0].items[0].key,'verify:python');assert.equal(writes[0].items[0].title,'编辑后的共同任务');
+ assert.equal(writes[0].items[0].job_version_ids,undefined);assert.match(view.nodes.notice.textContent,/共享行动已保存/);
+});
+test('共享行动保存结果不确定时冻结原勾选，重试不改写新编辑',async()=>{
+ const writes=[];const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/task-preview'))return ok(gapFixture());if(url.endsWith('/task-confirm')){writes.push(JSON.parse(options.body));if(writes.length===1)throw new TypeError('offline');return ok({saved:true,action_ids:['task-a']});}return null;
+ }});
+ vm.runInContext("view='compare';comparisonCurrent={id:'comparison-a'}",view.context);await vm.runInContext("previewGapTasks('comparison-a')",view.context);await view.nodes['gap-submit'].onclick();
+ assert.equal(vm.runInContext('gapRows[0].title.disabled',view.context),true);vm.runInContext("gapRows[0].title.value='后来的编辑'",view.context);await view.nodes['gap-submit'].onclick();assert.deepEqual(writes[0],writes[1]);
+});
+test('比较页面旧档案读取晚到时不回填偏好或历史',async()=>{
+ let release;const view=await mount(saved,{fetch:async url=>{
+  if(url.endsWith('/preferences'))return new Promise(resolve=>{release=()=>resolve(ok({revision:7,body:{directions:['A的方向'],cities:['A的地点']}}));});
+  if(url.endsWith('/analysis-history'))return ok({analyses:[]});if(url.endsWith('/comparison-list'))return ok({comparisons:[]});return null;
+ }});
+ vm.runInContext("view='compare'",view.context);const running=vm.runInContext('loadPriority()',view.context);await view.settle();vm.runInContext("profileId='profile-b'",view.context);release();await running;
+ assert.equal(view.nodes['preferred-cities'].value,'');assert.equal(view.nodes['priority-history'].children.length,0);
+});
+
+test('共享行动确定校验拒绝后可保留并修正编辑，减少选项重试',async()=>{
+ const writes=[];const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/task-preview'))return ok(gapFixture());if(url.endsWith('/task-confirm')){writes.push(JSON.parse(options.body));if(writes.length===1)return {ok:false,status:422,json:async()=>({detail:'请修正标题。'})};return ok({saved:true,action_ids:['task-a']});}return null;
+ }});
+ vm.runInContext("view='compare';comparisonCurrent={id:'comparison-a'}",view.context);await vm.runInContext("previewGapTasks('comparison-a')",view.context);
+ vm.runInContext("gapRows[0].title.value=''",view.context);await view.nodes['gap-submit'].onclick();assert.equal(vm.runInContext('gapRows[0].title.disabled',view.context),false);
+ vm.runInContext("gapRows[0].title.value='修正后的标题';gapRows[1].check.checked=false",view.context);await view.nodes['gap-submit'].onclick();
+ assert.equal(writes[1].items.length,1);assert.equal(writes[1].items[0].title,'修正后的标题');assert.notEqual(writes[0].operation_id,writes[1].operation_id);
+});
+
+
+function timingRecord(overrides={}) {return {id:'timer-a',profile_id:'profile-a',mode:'countdown',status:'running',duration_ms:10000,elapsed_ms:2000,started_ms:98000,deadline_ms:108000,created_ms:98000,updated_ms:98000,ended_ms:null,revision:0,notified:0,...overrides};}
+function timingState(active=null,history=[]) {return {active,history,server_now_ms:100000};}
+
+test('计时投影根据实际经过时间，后台回调不逐秒累计，暂停不增加',async()=>{
+ let clock=0;let active=timingRecord();const view=await mount(saved,{clock:()=>clock,fetch:async url=>url.endsWith('/timers')?ok(timingState(active)):null});
+ vm.runInContext("view='tools'",view.context);await vm.runInContext('loadTimers()',view.context);
+ assert.equal(view.nodes['timer-clock'].textContent,'00:08');clock=4500;vm.runInContext('renderTimer()',view.context);assert.equal(view.nodes['timer-clock'].textContent,'00:04');
+ active=timingRecord({status:'paused',elapsed_ms:6500,deadline_ms:null,started_ms:null});await vm.runInContext('loadTimers()',view.context);clock=99000;vm.runInContext('renderTimer()',view.context);assert.equal(view.nodes['timer-clock'].textContent,'00:04');
+ assert.equal(view.nodes['timer-resume'].hidden,false);assert.equal(view.nodes['timer-pause'].hidden,true);
+});
+
+test('计时写入失败冻结原命令，重试不读取后来编辑的时长',async()=>{
+ let calls=0,active=null;const writes=[];const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/timers'))return ok(timingState(active));if(url.endsWith('/timer-start')){writes.push(JSON.parse(options.body));if(++calls===1)throw new TypeError('fixture offline');active=timingRecord();return ok({saved:true,timer:active});}return null;
+ }});
+ vm.runInContext("view='tools'",view.context);await vm.runInContext('loadTimers()',view.context);view.nodes['timer-mode'].value='countdown';view.nodes['timer-duration'].value='10';await view.nodes['timer-start'].onclick();
+ assert.equal(view.nodes['timer-retry'].hidden,false);assert.match(view.nodes['timer-message'].textContent,/结果待核对/);assert.equal(view.nodes['timer-start'].disabled,true);
+ view.nodes['timer-duration'].value='30';await view.nodes['timer-retry'].onclick();assert.deepEqual(writes[0],writes[1]);assert.equal(writes[1].duration_seconds,10);assert.equal(view.nodes['timer-retry'].hidden,true);assert.equal(view.nodes['timer-pause'].hidden,false);
+});
+
+test('计时写入晚响应不回填另一档案，原档案命令按归属结束',async()=>{
+ let release;const view=await mount(saved,{fetch:async(url)=>{
+  if(url.endsWith('/timers'))return ok(timingState());if(url.endsWith('/timer-start'))return new Promise(resolve=>{release=()=>resolve(ok({saved:true,timer:timingRecord()}));});return null;
+ }});
+ vm.runInContext("view='tools'",view.context);await vm.runInContext('loadTimers()',view.context);view.nodes['timer-mode'].value='focus';const running=view.nodes['timer-start'].onclick();await view.settle();
+ vm.runInContext("profileId='profile-b'",view.context);await vm.runInContext('loadTimers()',view.context);const before=view.nodes['timer-state'].textContent;release();await running;
+ assert.equal(view.nodes['timer-state'].textContent,before);assert.match(before,/暂无活动/);assert.equal(vm.runInContext("timerCommands.has('profile-a')",view.context),false);
+});
+
+test('到期记录领取一次页面提醒，重读不重复或自动开始下一轮',async()=>{
+ let notified=false,claims=0;const view=await mount(saved,{fetch:async url=>{
+  if(url.endsWith('/timers'))return ok(timingState(null,[timingRecord({status:'completed',elapsed_ms:10000,ended_ms:108000,notified:notified?1:0})]));
+  if(url.endsWith('/timer-notify')){claims++;const claimed=!notified;notified=true;return ok({claimed,timer_id:'timer-a'});}return null;
+ }});
+ vm.runInContext("view='tools'",view.context);await vm.runInContext('loadTimers()',view.context);assert.match(view.nodes['timer-alert'].textContent,/已到期/);view.nodes['timer-alert'].textContent='';
+ await vm.runInContext('loadTimers()',view.context);assert.equal(claims,1);assert.equal(view.nodes['timer-alert'].textContent,'');assert.equal(view.nodes['timer-start'].disabled,false);assert.equal(view.requests.filter(r=>r.url.endsWith('/timer-start')).length,0);
+});
+
+test('旧档案计时读取晚到不覆盖新档案，当前刷新恢复失败状态',async()=>{
+ let release;const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/timers')){if(JSON.parse(options.body).profile_id==='profile-a')return new Promise(resolve=>{release=()=>resolve(ok(timingState(timingRecord())));});return ok(timingState());}return null;
+ }});
+ vm.runInContext("view='tools'",view.context);const running=vm.runInContext('loadTimers()',view.context);await view.settle();vm.runInContext("profileId='profile-b'",view.context);await vm.runInContext('loadTimers()',view.context);release();await running;
+ assert.match(view.nodes['timer-state'].textContent,/暂无活动/);assert.equal(view.nodes['timer-history'].children.length,1);
+});
+
+test('计时状态冲突重新读取而不使用旧修订继续写入',async()=>{
+ let reads=0;const writes=[];const view=await mount(saved,{fetch:async(url,options)=>{
+  if(url.endsWith('/timers'))return ok(timingState(timingRecord({status:++reads>1?'paused':'running',revision:reads>1?1:0})));
+  if(url.endsWith('/timer-control')){writes.push(JSON.parse(options.body));return {ok:false,status:409,json:async()=>({detail:'计时已在其他页面更新。'})};}return null;
+ }});
+ vm.runInContext("view='tools'",view.context);await vm.runInContext('loadTimers()',view.context);await view.nodes['timer-pause'].onclick();assert.equal(writes[0].revision,0);assert.equal(view.nodes['timer-retry'].hidden,true);assert.equal(view.nodes['timer-resume'].hidden,false);assert.match(view.nodes['timer-message'].textContent,/其他页面更新/);
 });

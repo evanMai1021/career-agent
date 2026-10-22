@@ -12,7 +12,7 @@ from uuid import uuid4
 from career_agent.workbench.models import validate_snapshot
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 
 
 class StoreError(ValueError):
@@ -99,9 +99,21 @@ class WorkspaceStore:
 
     def _migrate(self, db, version):
         """每次升级在同一事务内执行；未来迁移仍须先备份，不使用executescript隐式提交。"""
+        from career_agent.workbench.timing import migrate_timing
+        if version == 3:
+            migrate_timing(db)
+            return
         if version == 1:
             from career_agent.workbench.chat_storage import migrate_chat
             migrate_chat(db)
+            from career_agent.workbench.tracking import migrate_tracking
+            migrate_tracking(db)
+            migrate_timing(db)
+            return
+        if version == 2:
+            from career_agent.workbench.tracking import migrate_tracking
+            migrate_tracking(db)
+            migrate_timing(db)
             return
         if version != 0:
             raise StoreError("没有对应的资料库升级路径。")
@@ -135,6 +147,9 @@ class WorkspaceStore:
             db.execute(statement)
         from career_agent.workbench.chat_storage import migrate_chat
         migrate_chat(db)
+        from career_agent.workbench.tracking import migrate_tracking
+        migrate_tracking(db)
+        migrate_timing(db)
 
     @staticmethod
     def _profile(db, profile_id):

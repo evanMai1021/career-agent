@@ -135,6 +135,120 @@ class AnalysisScope(Scope):
     analysis_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class Preferences(InputModel):
+    directions: list[str] = Field(default_factory=list, max_length=10)
+    cities: list[str] = Field(default_factory=list, max_length=10)
+
+    @model_validator(mode="after")
+    def safe_preferences(self):
+        for values in (self.directions, self.cities):
+            if len(set(values)) != len(values) or any(not v.strip() or v != v.strip() or len(v) > 200 for v in values):
+                raise ValueError()
+        _validate_text_safety(self.model_dump())
+        if find_sensitive_kinds(self.model_dump()):
+            raise ValueError()
+        return self
+
+
+class SavePreferences(Scope):
+    revision: int = Field(ge=0)
+    body: Preferences
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class CompareJobs(AnalysisScope):
+    preference_revision: int = Field(ge=0)
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ComparisonScope(Scope):
+    comparison_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class SetJobState(DocumentScope):
+    revision: int = Field(ge=0)
+    availability: Literal["open", "not_considering", "closed"]
+    application_status: Literal["未投递", "已投递", "测评", "面试", "录用", "未通过", "已撤回"]
+    note: str = Field(default="", max_length=1000)
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def safe_note(self):
+        _validate_text_safety(self.note)
+        if find_sensitive_kinds(self.note):
+            raise ValueError()
+        return self
+
+
+class NewTaskPreview(ComparisonScope):
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class TaskText(InputModel):
+    title: str = Field(min_length=1, max_length=200)
+    detail: str = Field(min_length=1, max_length=2000)
+
+    @model_validator(mode="after")
+    def safe_text(self):
+        if not self.title.strip() or not self.detail.strip() or find_sensitive_kinds([self.title, self.detail]):
+            raise ValueError()
+        _validate_text_safety([self.title, self.detail])
+        return self
+
+
+class ConfirmTaskItem(TaskText):
+    key: str = Field(min_length=1, max_length=200)
+
+
+class ConfirmTasks(Scope):
+    preview_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    items: list[ConfirmTaskItem] = Field(min_length=1, max_length=100)
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ActionScope(Scope):
+    action_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class EditTask(ActionScope, TaskText):
+    revision: int = Field(ge=0)
+    status: Literal["pending", "completed"]
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class MergeTasks(ActionScope):
+    target_action_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    revision: int = Field(ge=0)
+    target_revision: int = Field(ge=0)
+    confirmed: Literal[True]
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class StartTimer(Scope):
+    mode: Literal['stopwatch', 'countdown', 'focus', 'break']
+    duration_seconds: int | None = Field(default=None, ge=1, le=86400)
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode='after')
+    def duration(self):
+        if (self.mode == 'countdown') != (self.duration_seconds is not None):
+            raise ValueError('只有倒计时须指定1—86400秒，其余模式使用固定默认值。')
+        return self
+
+
+class TimerScope(Scope):
+    timer_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ControlTimer(TimerScope):
+    revision: int = Field(ge=0)
+    action: Literal['pause', 'resume', 'stop']
+    operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
 class NewConversation(AnalysisScope):
     operation_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 

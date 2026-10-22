@@ -1,0 +1,20 @@
+{
+  "job_id": "demo_application",
+  "title": "AI应用",
+  "requirements": [
+    {
+      "requirement_id": "req_python",
+      "skill_id": "python",
+      "description": "虚构岗位必需要求：python",
+      "category": "required",
+      "priority": 2
+    },
+    {
+      "requirement_id": "req_rag",
+      "skill_id": "rag",
+      "description": "虚构岗位必需要求：rag",
+      "category": "required",
+      "priority": 2
+    }
+  ]
+}

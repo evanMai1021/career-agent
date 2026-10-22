@@ -1,0 +1,13 @@
+{
+  "username": "workspace_demo",
+  "evidence": [
+    {
+      "evidence_id": "ev_python",
+      "skill_id": "python",
+      "description": "虚构Python练习，可供人工核对",
+      "level": "practice",
+      "source": "人工虚构演示材料",
+      "verified": false
+    }
+  ]
+}

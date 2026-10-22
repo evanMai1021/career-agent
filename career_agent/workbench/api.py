@@ -15,6 +15,8 @@ from career_agent.services.private_case_server import PRIVATE_HEADERS
 from career_agent.workbench.models import (
     AnalysisScope, AnalyseVersions, ConfirmVersion, CreateDocument, CreateProfile, DocumentScope, ExtractScope, SaveDraft, Scope,
     AcceptProposal, CancelChat, ConversationScope, NewConversation, PreviewChat, SendChat,
+    SavePreferences, CompareJobs, ComparisonScope, SetJobState, NewTaskPreview, ConfirmTasks, ActionScope, EditTask, MergeTasks,
+    StartTimer, ControlTimer, TimerScope,
 )
 from career_agent.workbench.storage import StoreError
 
@@ -26,8 +28,12 @@ MAX_BODY = 256 * 1024
 def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_provider=None, chat_timeout=25):
     from career_agent.workbench.chat_storage import ChatStore
     from career_agent.workbench.chat_model import ChatRunner
+    from career_agent.workbench.tracking import TrackingStore
     store.interrupt_runs()
     chat = ChatStore(store, chat_mode)
+    tracking = TrackingStore(store)
+    from career_agent.workbench.timing import TimerStore
+    timing = TimerStore(store)
     runner = ChatRunner(chat, chat_provider, chat_timeout)
     previous_lifespan = app.router.lifespan_context
 
@@ -166,6 +172,74 @@ def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_p
     @app.post("/workspace/api/actions", include_in_schema=False)
     async def actions(request: Request):
         return await command(request, Scope, lambda r: {"actions": chat.actions(r.profile_id)})
+
+    @app.post("/workspace/api/preferences", include_in_schema=False)
+    async def preferences(request: Request):
+        return await command(request, Scope, lambda r: tracking.preferences(r.profile_id))
+
+    @app.post("/workspace/api/preferences-save", include_in_schema=False)
+    async def preferences_save(request: Request):
+        return await command(request, SavePreferences, tracking.save_preferences)
+
+    @app.post("/workspace/api/comparisons", include_in_schema=False)
+    async def compare(request: Request):
+        return await command(request, CompareJobs, tracking.compare)
+
+    @app.post("/workspace/api/comparison-list", include_in_schema=False)
+    async def comparison_list(request: Request):
+        return await command(request, Scope, lambda r: {"comparisons": tracking.comparisons(r.profile_id)})
+
+    @app.post("/workspace/api/comparison", include_in_schema=False)
+    async def comparison(request: Request):
+        return await command(request, ComparisonScope, tracking.comparison)
+
+    @app.post("/workspace/api/jobs", include_in_schema=False)
+    async def jobs(request: Request):
+        return await command(request, Scope, lambda r: {"jobs": tracking.jobs(r.profile_id)})
+
+    @app.post("/workspace/api/job-state", include_in_schema=False)
+    async def job_state(request: Request):
+        return await command(request, SetJobState, tracking.set_job_state)
+
+    @app.post("/workspace/api/job-history", include_in_schema=False)
+    async def job_history(request: Request):
+        return await command(request, DocumentScope, lambda r: {"events": tracking.job_history(r)})
+
+    @app.post("/workspace/api/task-preview", include_in_schema=False)
+    async def task_preview(request: Request):
+        return await command(request, NewTaskPreview, tracking.preview_tasks)
+
+    @app.post("/workspace/api/task-confirm", include_in_schema=False)
+    async def task_confirm(request: Request):
+        return await command(request, ConfirmTasks, tracking.confirm_tasks)
+
+    @app.post("/workspace/api/task-edit", include_in_schema=False)
+    async def task_edit(request: Request):
+        return await command(request, EditTask, tracking.edit_task)
+
+    @app.post("/workspace/api/task-merge", include_in_schema=False)
+    async def task_merge(request: Request):
+        return await command(request, MergeTasks, tracking.merge_tasks)
+
+    @app.post("/workspace/api/task-history", include_in_schema=False)
+    async def task_history(request: Request):
+        return await command(request, ActionScope, lambda r: {"events": tracking.task_history(r)})
+
+    @app.post("/workspace/api/timers", include_in_schema=False)
+    async def timers(request: Request):
+        return await command(request, Scope, lambda r: timing.listing(r.profile_id))
+
+    @app.post("/workspace/api/timer-start", include_in_schema=False)
+    async def timer_start(request: Request):
+        return await command(request, StartTimer, timing.start)
+
+    @app.post("/workspace/api/timer-control", include_in_schema=False)
+    async def timer_control(request: Request):
+        return await command(request, ControlTimer, timing.control)
+
+    @app.post("/workspace/api/timer-notify", include_in_schema=False)
+    async def timer_notify(request: Request):
+        return await command(request, TimerScope, lambda r: timing.notify(r.profile_id, r.timer_id))
 
     @app.post("/workspace/api/extract", include_in_schema=False)
     async def extract(request: Request):

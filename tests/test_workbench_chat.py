@@ -21,7 +21,7 @@ from career_agent.cli.start_services import build_plan, child_command, LaunchErr
 from career_agent.workbench.chat_model import qwen_reply, quiet_transport_logs, validate_response
 from career_agent.workbench.chat_storage import ChatStore
 from career_agent.workbench.models import AnalyseVersions, ConfirmVersion, CreateDocument, CreateProfile, DocumentBody
-from career_agent.workbench.storage import WorkspaceStore
+from career_agent.workbench.storage import SCHEMA_VERSION, WorkspaceStore
 
 
 def key():
@@ -206,7 +206,7 @@ class ChatTests(unittest.TestCase):
 
     def test_schema_one_upgrade_backs_up_existing_records(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch('career_agent.workbench.storage.SCHEMA_VERSION', 1), patch('career_agent.workbench.chat_storage.migrate_chat'):
+            with patch('career_agent.workbench.storage.SCHEMA_VERSION', 1), patch('career_agent.workbench.chat_storage.migrate_chat'), patch('career_agent.workbench.tracking.migrate_tracking'), patch('career_agent.workbench.timing.migrate_timing'):
                 old = WorkspaceStore(directory)
                 old.create_profile(CreateProfile(label='虚构旧库', storage_consent=True, operation_id=key()))
             current = WorkspaceStore(directory)
@@ -216,7 +216,7 @@ class ChatTests(unittest.TestCase):
             with closing(sqlite3.connect(backups[0])) as db:
                 self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
             with current.connection() as db:
-                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+                self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], SCHEMA_VERSION)
 
     def test_runtime_deadline_ignores_underlying_thread_late_result(self):
         self.behavior = lambda payload: (time.sleep(.15), reply(payload))[1]

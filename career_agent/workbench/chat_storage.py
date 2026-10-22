@@ -184,12 +184,13 @@ class ChatStore:
                     raise StoreError("此提案已保存为行动，请先查看已保存内容。", 409)
                 return {"action_id": previous["id"], "saved": True}
             action_id = uuid4().hex
-            db.execute("INSERT INTO workspace_actions VALUES(?,?,?,?,?)", (action_id, request.proposal_id, request.profile_id, encode(body), now()))
+            timestamp = now()
+            db.execute("INSERT INTO workspace_actions(id,proposal_id,profile_id,body,created,updated) VALUES(?,?,?,?,?,?)", (action_id, request.proposal_id, request.profile_id, encode(body), timestamp, timestamp))
+            from career_agent.workbench.tracking import task_event
+            task_event(db, request.profile_id, action_id, "create_chat_proposal", None, body)
             return {"action_id": action_id, "saved": True}
         return self.store._write("accept_chat_proposal", request.model_dump(), operation)
 
     def actions(self, profile_id):
-        with self.store.transaction() as db:
-            self.store._profile(db, profile_id)
-            return [{"action_id": r["id"], "body": json.loads(r["body"]), "created": r["created"]} for r in db.execute(
-                "SELECT * FROM workspace_actions WHERE profile_id=? ORDER BY created,id", (profile_id,))]
+        from career_agent.workbench.tracking import TrackingStore
+        return TrackingStore(self.store).tasks(profile_id)

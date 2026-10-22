@@ -24,7 +24,7 @@ examples/                  公开脱敏／虚构示例
 
 每个 Python 子目录中的 `__init__.py` 用于标识包，不负责启动服务或运行模型。`notes/` 仍是本地忽略目录，不属于公开资料。
 
-工作台阶段2—4的入口为 `start.py --workspace`；代码在 `career_agent/workbench/`（含独立会话存储chat_storage.py及模型适配chat_model.py），正式页面为 `web/career_workspace.html`，测试为 `tests/test_workbench_chat.py`、`tests/test_workbench_analysis.py`、`tests/test_workbench.py` 和 `tests/web/test_career_workspace_page.cjs`。`services/workspace.py`仍只负责首页/导航，不放入新资料业务。数据库默认在仓库外，显式指定的测试目录及 `*.sqlite3*` 由Git忽略，详见[保存说明](WORKSPACE_STORAGE.md)。
+工作台阶段2—6及阶段7本机交付的入口为 `start.py --workspace`；代码在 `career_agent/workbench/`（含独立会话存储chat_storage.py及模型适配chat_model.py，以及确定性比较priority.py和共享任务/状态tracking.py、独立计时timing.py），正式页面为 `web/career_workspace.html`，演示资料在 `examples/workspace/`，从空库使用见 [上手说明](WORKSPACE_QUICKSTART.md)。测试为 `tests/test_workspace_demo.py`、`tests/test_workbench_timing.py`、`tests/test_workbench_tracking.py`、`tests/test_workbench_chat.py`、`tests/test_workbench_analysis.py`、`tests/test_workbench.py` 和 `tests/web/test_career_workspace_page.cjs`。`services/workspace.py`仍只负责首页/导航，不放入新资料业务。数据库默认在仓库外，显式指定的测试目录及 `*.sqlite3*` 由Git忽略，详见[保存说明](WORKSPACE_STORAGE.md)。
 
 ## 按修改目标找文件
 

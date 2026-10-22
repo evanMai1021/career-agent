@@ -1,0 +1,20 @@
+{
+  "job_id": "demo_platform",
+  "title": "AI平台",
+  "requirements": [
+    {
+      "requirement_id": "req_python",
+      "skill_id": "python",
+      "description": "虚构岗位必需要求：python",
+      "category": "required",
+      "priority": 2
+    },
+    {
+      "requirement_id": "req_docker",
+      "skill_id": "docker",
+      "description": "虚构岗位必需要求：docker",
+      "category": "required",
+      "priority": 2
+    }
+  ]
+}

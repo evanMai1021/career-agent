@@ -49,12 +49,21 @@
  </section>
  <section id="analysis-panel" hidden><div class="card"><h2>本机规则分析</h2><p class="note">选择已确认版本；草稿不参与分析。执行成功不等于匹配成功，也不证明资格满足或招聘有效。此规则分析不调用模型，无外发、无费用。</p><label for="resume-version">简历版本</label><select id="resume-version"></select><h3>岗位版本（按勾选顺序，最多20个）</h3><div id="job-versions"></div><label for="analysis-kind">本次资料来源类型（必须明确选择）</label><select id="analysis-kind"><option value="">请选择</option><option value="synthetic_private_test">人工虚构验收资料</option><option value="real_source_sanitized_draft">真实来源的脱敏草稿</option></select><button id="preview-analysis" class="primary">预览规则分析</button><button id="reload-analysis">重新读取版本和历史</button><p id="analysis-status" role="status"></p></div><div id="analysis-result"></div><div class="card"><h2>分析历史</h2><div id="analysis-history"></div></div></section>
  <section id="chat-panel" hidden><div class="card"><h2>版本绑定会话</h2><p class="note">在规则分析结果下点击“基于此分析新建会话”。创建会话会在本机保存该分析的上下文。会话始终使用原简历与岗位版本；改用新版本请先重新分析并创建新会话。问题和模型建议不会改写规则报告。</p><label for="conversation-select">已保存会话</label><select id="conversation-select"><option value="">请选择会话</option></select><button id="chat-refresh">重新读取会话</button><p id="chat-status" role="status"></p></div><section id="conversation-editor" class="card" hidden><h2 id="conversation-heading">当前会话</h2><button id="chat-rules">查看此会话的原规则与来源</button><div id="chat-messages"></div><div id="chat-runs"></div><label for="chat-question">问题（仅虚构或脱敏内容）</label><textarea id="chat-question" maxlength="2000" placeholder="例如：解释证据缺口，并提出待确认行动。"></textarea><p class="muted">点击预览会将问题及发送范围保存在本机，确认后才调用聊天并保存消息。尚未预览的文字仅留在当前页面，刷新前请自行保留。</p><button id="chat-preview-button" class="primary">预览本次发送范围</button><h3>待确认行动提案</h3><div id="chat-proposals"></div></section></section>
- <section id="action-panel" class="card" hidden><h2>已确认的聊天行动</h2><p class="note">这里只保存你明确确认的提案。偏好排序、行动管理与投递状态流程在下一阶段接入。</p><div id="saved-actions"></div></section>
- <section id="upcoming" class="card" hidden><h2>后续阶段接入</h2><p>投递优先级、完整行动管理、投递状态与计时尚未接入。</p></section>
+ <section id="priority-panel" hidden><div class="card"><h2>我的排序偏好</h2><p class="note">初始中立；精确匹配填写的方向/地点，用逗号分隔多个值。未知信息单独说明，不等于不匹配。只比较资料记录，不证明招聘有效或录用概率。</p><label for="preferred-directions">偏好方向（留空中立）</label><input id="preferred-directions" maxlength="2000" placeholder="例如：AI应用，Python后端"><label for="preferred-cities">偏好地点（留空中立）</label><input id="preferred-cities" maxlength="2000" placeholder="例如：深圳，广州"><button id="save-preferences">预览保存偏好</button><p id="preference-status" role="status"></p><label for="priority-analysis">用于比较的已完成分析</label><select id="priority-analysis"></select><button id="calculate-priority" class="primary">按已保存偏好比较并保存</button><button id="reload-priority">重新读取偏好与比较历史</button><p id="priority-status" role="status"></p></div><div id="priority-result"></div><div class="card"><h2>比较历史 · 固定当时资料</h2><div id="priority-history"></div></div></section>
+ <section id="action-panel" hidden><div class="card"><h2>共享行动</h2><p class="note">同一必需技能差距复用任务；已有聊天行动保留。可以编辑、完成/重新打开，或明确选择另一任务手动合并。合并保留对方标题、内容和完成状态，不自动重开已完成任务。</p><button id="reload-actions">重新读取行动与岗位状态</button><div id="saved-actions"></div></div><div class="card"><h2>岗位与投递记录</h2><p class="note">岗位是否考虑/关闭与投递阶段分开记录。只有预览后明确确认才修改；不对接外部投递平台，不自动推进状态。</p><div id="tracked-jobs"></div></div></section>
+ <section id="timer-panel" hidden>
+  <div class="card"><h2>计时器与番茄钟</h2><p class="note">按服务端时间保存；切页、关页或停机期间运行计时继续，暂停时冻结。每档案一个活动计时。专注25分钟、休息5分钟，不自动开始下一轮。提醒仅在本页显示；系统时钟调整可能影响计时。</p>
+  <label for="timer-mode">计时模式</label><select id="timer-mode"><option value="stopwatch">正计时</option><option value="countdown">倒计时（自定秒数）</option><option value="focus">番茄专注 · 25分钟</option><option value="break">番茄休息 · 5分钟</option></select>
+  <div id="timer-duration-field" hidden><label for="timer-duration">倒计时秒数（1—86400）</label><input id="timer-duration" type="number" min="1" max="86400" step="1" value="300"></div>
+  <p id="timer-state" class="status" role="status">正在读取计时。</p><p id="timer-clock" style="font-size:42px;font-variant-numeric:tabular-nums">00:00</p>
+  <div class="row"><button id="timer-start" class="primary">开始新计时</button><button id="timer-pause" hidden>暂停计时</button><button id="timer-resume" hidden>继续计时</button><button id="timer-stop" hidden>结束计时并保存记录</button><button id="timer-retry" hidden>重试原计时操作</button><button id="timer-reload">重新读取计时与记录</button></div>
+  <p id="timer-message" role="status"></p><p id="timer-alert" role="alert"></p></div>
+  <div class="card"><h2>计时记录 · 最近100条</h2><p class="muted">已到期和提前结束均保留；没有活动计时时不会自动开始下一轮。到期提醒由多个页面中的一个领取，若领取后关页可能漏看，可在此核对。</p><div id="timer-history"></div></div>
+ </section><section id="upcoming" hidden></section>
 </main>
 <aside class="context"><details id="context" open><summary>当前资料与历史版本</summary><p id="owner" class="muted">未选择档案</p><div id="documents"></div><hr><h3>已确认版本</h3><div id="versions"><small>选择资料后显示。</small></div><p class="note">草稿会更新；历史版本不会被后续编辑覆盖。</p></details></aside>
 </div>
-<dialog id="profile-dialog" aria-labelledby="profile-title"><h2 id="profile-title">创建本地档案</h2><form id="profile-form"><label for="profile-label">档案代称（不要填写联系方式）</label><input id="profile-label" maxlength="80" required><p class="note">本机数据库会保留：校对文字、片段位置、结构化资料、草稿、历史版本、分析报告、会话消息、发送预览和已确认行动。不保留上传原件。密钥不入库；本地档案不提供共享电脑上的安全隔离。</p><label><input id="storage-consent" type="checkbox" required>我同意在本机保存上述资料，并使用虚构或脱敏内容。</label><p id="profile-error" class="status error"></p><div class="row"><button type="button" id="profile-cancel">取消</button><button class="primary" id="profile-submit">确认创建档案</button></div></form></dialog>
+<dialog id="profile-dialog" aria-labelledby="profile-title"><h2 id="profile-title">创建本地档案</h2><form id="profile-form"><label for="profile-label">档案代称（不要填写联系方式）</label><input id="profile-label" maxlength="80" required><p class="note">本机数据库会保留：校对文字、片段位置、结构化资料、草稿、历史版本、分析报告、会话消息、发送预览、个人偏好、岗位比较、已确认行动及其历史、投递状态及历史、计时状态和记录。不保留上传原件。密钥不入库；本地档案不提供共享电脑上的安全隔离。</p><label><input id="storage-consent" type="checkbox" required>我同意在本机保存上述资料，并使用虚构或脱敏内容。</label><p id="profile-error" class="status error"></p><div class="row"><button type="button" id="profile-cancel">取消</button><button class="primary" id="profile-submit">确认创建档案</button></div></form></dialog>
 <dialog id="create-dialog" aria-labelledby="create-title"><h2 id="create-title">新建资料</h2><form id="create-form"><label for="new-title">资料标题</label><input id="new-title" maxlength="200" required><p>创建一个空白草稿后，可以编辑文字；输入将按本机留存约定自动保存。</p><p id="create-error" class="status error"></p><div class="row"><button type="button" id="create-cancel">取消</button><button class="primary" id="create-submit">创建并编辑</button></div></form></dialog>
 <dialog id="version-dialog" aria-labelledby="version-title"><h2 id="version-title">核对并确认新版本</h2><div id="version-preview"></div><p id="version-error" class="status error"></p><div class="row"><button id="version-cancel">取消</button><button id="version-submit" class="primary">确认创建版本</button></div></dialog>
 <dialog id="history-dialog" aria-labelledby="history-title"><h2 id="history-title">历史版本 · 只读</h2><div id="history-body"></div><button id="history-close">关闭</button></dialog>
@@ -62,6 +71,10 @@
 <dialog id="analysis-dialog" aria-labelledby="analysis-title"><h2 id="analysis-title">确认本次规则分析</h2><div id="analysis-preview"></div><p class="note">仅本机计算，保存输入版本快照及报告；不会改变证据核实状态。资格声明仍未核对。网络中断时重试同一操作不会重复生成历史。</p><p id="analysis-error" role="status"></p><button id="analysis-close">关闭预览</button><button id="analysis-submit" class="primary">确认运行并保存分析</button></dialog>
 <dialog id="chat-dialog" aria-labelledby="chat-preview-title"><h2 id="chat-preview-title">本次发送预览</h2><p id="chat-preview-notice" class="note"></p><p>只包含下方选定版本、规则结果、最近最多6条会话消息和本次问题，不发送整个资料库。关闭预览不会取消已经确认的请求；取消也可能仍产生真实模型费用。</p><details><summary>展开完整发送内容</summary><pre id="chat-payload"></pre></details><p id="chat-send-error" role="status"></p><button id="chat-preview-close">关闭预览</button><button id="chat-send-submit" class="primary">确认发送并保存消息</button></dialog>
 <dialog id="proposal-dialog" aria-labelledby="proposal-title"><h2 id="proposal-title">核对并保存行动</h2><p id="proposal-context" class="note"></p><label for="proposal-name">行动标题</label><input id="proposal-name" maxlength="200"><label for="proposal-detail">行动内容</label><textarea id="proposal-detail" maxlength="2000"></textarea><p id="proposal-error" role="status"></p><button id="proposal-close">取消</button><button id="proposal-submit" class="primary">确认保存此行动</button></dialog>
+<dialog id="workflow-dialog" aria-labelledby="workflow-title"><h2 id="workflow-title">确认本次修改</h2><pre id="workflow-preview"></pre><p id="workflow-error" role="status"></p><button id="workflow-close">关闭预览</button><button id="workflow-submit" class="primary">确认执行此修改</button></dialog>
+<dialog id="job-dialog" aria-labelledby="job-title"><h2 id="job-title">修改岗位状态</h2><p id="job-before" class="note"></p><label for="job-availability">岗位关注状态</label><select id="job-availability"><option value="open">仍考虑（招聘有效性未核实）</option><option value="not_considering">明确不考虑</option><option value="closed">人工标记已关闭</option></select><label for="job-application">投递阶段</label><select id="job-application"><option>未投递</option><option>已投递</option><option>测评</option><option>面试</option><option>录用</option><option>未通过</option><option>已撤回</option></select><label for="job-note">变更备注（虚构或脱敏）</label><textarea id="job-note" maxlength="1000"></textarea><button id="job-close">取消</button><button id="job-preview">预览岗位状态变更</button></dialog>
+<dialog id="task-dialog" aria-labelledby="task-title"><h2 id="task-title">管理行动</h2><label for="task-name">任务标题</label><input id="task-name" maxlength="200"><label for="task-detail">任务内容</label><textarea id="task-detail" maxlength="2000"></textarea><label for="task-status">任务状态</label><select id="task-status"><option value="pending">待完成</option><option value="completed">已完成</option></select><button id="task-edit-preview">预览任务修改</button><hr><label for="task-merge-target">明确合并到另一行动（保留对方标题、内容和状态）</label><select id="task-merge-target"></select><button id="task-merge-preview">预览合并</button><button id="task-close">关闭</button></dialog>
+<dialog id="gap-dialog" aria-labelledby="gap-title"><h2 id="gap-title">预览共享行动 · 尚未写入任务</h2><p class="note">仅为该比较当时仍考虑、未被单列的岗位生成未匹配必需要求任务；旧任务原有关联不会被删除。同一技能/差距合并并关联多个岗位；已有任务将补充关联，已完成任务不会自动重开。可编辑或取消勾选，确认后才写入。</p><div id="gap-items"></div><p id="gap-error" role="status"></p><button id="gap-close">关闭预览</button><button id="gap-submit" class="primary">确认保存所选共享行动</button></dialog>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -74,6 +87,11 @@ let extractToken=0, extraction=null, catalog=[], selectedJobs=[], analysisComman
 let chatMode='disabled', conversation=null, conversationEpoch=0, conversationOwner='', conversationCreateCommand=null;
 let chatSendCommand=null, chatPreviewCommand=null, chatSending=false, chatSendAttempted=false, proposalCommand=null, proposalTarget=null;
 const chatDrafts=new Map();
+let preferenceRevision=0, preferenceSnapshot=null, trackingEpoch=0, comparisonCurrent=null, priorityCommand=null;
+let workflowPending=null, workflowAttempted=false, workflowSending=false, selectedJob=null, selectedTask=null, taskItems=[];
+let gapPreview=null, gapRows=[], gapCommand=null, gapSending=false;
+let toolsEpoch=0, toolsOwner='', toolsSnapshot=null, toolsClockBase=0, toolsTick=null, toolsLoadedAt=0;
+const timerCommands=new Map(), timerBusy=new Set();
 
 function node(tag, text, cls) {
  const n = document.createElement(tag);
@@ -176,6 +194,8 @@ async function loadOverview() {
  renderNavigation();
 }
 function renderNavigation() {
+ if(toolsOwner!==profileId || view!=='tools'){++toolsEpoch;clearTimeout(toolsTick);toolsSnapshot=null;toolsOwner='';$('timer-alert').textContent='';}
+ $('timer-panel').hidden=!profileId || view!=='tools';
  if(conversation && (conversationOwner!==profileId || view!=='chat'))clearConversation();
  $('profile').replaceChildren();
  const empty = node('option','选择档案'); empty.value = ''; $('profile').append(empty);
@@ -192,7 +212,8 @@ function renderNavigation() {
  $('analysis-panel').hidden = !profileId || view!=='chat';
  if(view==='chat') $('upcoming').hidden=true;
  $('chat-panel').hidden=!profileId || view!=='chat';$('action-panel').hidden=!profileId || view!=='actions';
- if(view==='actions')$('upcoming').hidden=true;
+ $('priority-panel').hidden=!profileId || view!=='compare';
+ if(['actions','compare','tools'].includes(view))$('upcoming').hidden=true;
  $('empty').hidden = !!profileId;
  $('library-title').textContent = names[view];
  const items = documents.filter(d=>d.kind===view);
@@ -263,6 +284,8 @@ async function refreshAll() {
  showNotice(profileId?'已连接本机资料库。请选择或创建资料；输入后自动保存草稿。':'请先创建本地档案，并确认资料留存范围。');
  if(profileId && view==='chat') await loadAnalysis();
  if(profileId && view==='actions') await loadActions();
+ if(profileId && view==='compare') await loadPriority();
+ if(profileId && view==='tools') await loadTimers();
 }
 function emptyBody(title) {return {title,text:'',segments:[],structured_json:'',metadata:{company:'',city:'',direction:'',source:'',checked_on:null,deadline:null}};}
 function setModalBusy(dialog, busy) {for(const b of $(dialog).querySelectorAll('button')) b.disabled=busy;}
@@ -281,6 +304,9 @@ $('profile-form').onsubmit=async e=>{
   renderNavigation();status('尚未选择资料');showNotice('本地档案已创建，当前档案资料按留存约定保存。');
   $('profile-dialog').close();profileCommand=null;
   if(view==='chat') await loadAnalysis();
+  if(view==='compare')await loadPriority();
+  if(view==='actions')await loadActions();
+  if(view==='tools')await loadTimers();
  }
  catch(error){
   $('profile-error').textContent=error.message+' 如结果待核对，重试将使用同一操作标识。';
@@ -296,6 +322,8 @@ $('profile').onchange=e=>{const next=e.target.value;return switchSafely(async()=
  $('analysis-result').replaceChildren();$('analysis-history').replaceChildren();$('job-versions').replaceChildren();$('resume-version').replaceChildren();
  if(next && view==='chat')await loadAnalysis();
  if(next && view==='actions')await loadActions();
+ if(next && view==='compare')await loadPriority();
+ if(next && view==='tools')await loadTimers();
 });};
 $('refresh').onclick=()=>switchSafely(refreshAll);
 for (const b of document.querySelectorAll('[data-view]')) b.onclick=()=>switchSafely(async()=>{
@@ -304,6 +332,8 @@ for (const b of document.querySelectorAll('[data-view]')) b.onclick=()=>switchSa
  renderNavigation();status('尚未选择资料');
  if(view==='chat') await loadAnalysis();
  if(view==='actions') await loadActions();
+ if(view==='compare') await loadPriority();
+ if(view==='tools') await loadTimers();
 });
 $('new-document').onclick=()=>switchSafely(async()=>{if(!createCommand){$('create-form').reset();$('create-error').textContent='';}$('create-title').textContent='新建'+(view==='resume'?'简历资料':'岗位资料');$('create-dialog').showModal();});
 $('create-cancel').onclick=()=>$('create-dialog').close();
@@ -622,9 +652,201 @@ $('proposal-submit').onclick=async()=>{
  }catch(error){const rejected=[404,409,422].includes(error.httpStatus);$('proposal-error').textContent=error.message+(rejected?'':' 结果待核对，重试将使用原预览内容；确认前暂时锁定编辑。');if(rejected)proposalCommand=null;$('proposal-name').disabled=!rejected;$('proposal-detail').disabled=!rejected;}
  finally{setModalBusy('proposal-dialog',false);}
 };
-async function loadActions(){const owner=profileId;$('saved-actions').replaceChildren();const result=await api('actions',{profile_id:owner});if(profileId!==owner||view!=='actions')return;for(const action of result.actions){const card=node('section',undefined,'chat-message');card.append(node('h3',action.body.title),node('p',action.body.detail),node('small','待完成 · 关联岗位 '+action.body.job_version_ids.length+' 个 · '+(action.body.source_mode==='fixture'?'来自本机替身提案':'来自聊天提案')));$('saved-actions').append(card);}if(!result.actions.length)$('saved-actions').append(node('p','尚无明确确认的行动。'));}
+const availabilityLabels={open:'仍考虑（招聘未核实）',not_considering:'明确不考虑',closed:'人工标记已关闭'};
+const taskLabels={pending:'待完成',completed:'已完成',merged:'已合并（保留历史）'};
+function readablePreview(value,depth=0){if(value===null||value===undefined)return '无';if(Array.isArray(value))return value.length?value.join('、'):'中立 / 无';if(typeof value!=='object')return String(value);return Object.entries(value).map(([key,item])=>'  '.repeat(depth)+key+'：'+(item&&typeof item==='object'&&!Array.isArray(item)?'\n'+readablePreview(item,depth+1):readablePreview(item,depth+1))).join('\n');}
+function readableState(value){if(!value)return '无原记录';const result={};if(value.title!==undefined)result.标题=value.title;if(value.detail!==undefined)result.内容=value.detail;if(value.status)result.任务状态=taskLabels[value.status]||'待核对';if(value.availability)result.岗位关注=availabilityLabels[value.availability];if(value.application_status)result.投递阶段=value.application_status;if(value.job_version_ids)result.关联岗位版本数量=value.job_version_ids.length;if(value.merged_into)result.已合并至=taskItems.find(t=>t.action_id===value.merged_into)?.body.title||'保留的另一行动（原关联仍保存在记录中）';return result;}
+function taskPreviewInfo(task){return {...readableState(task.body),关联岗位:(task.links||[]).map(link=>link.title+' · V'+link.number)};}
+function trackingMatches(owner,section,epoch){return profileId===owner && view===section && trackingEpoch===epoch;}
+async function loadPriority(){
+ const owner=profileId,epoch=++trackingEpoch;comparisonCurrent=null;
+ $('preferred-directions').value='';$('preferred-cities').value='';$('priority-analysis').replaceChildren();$('priority-result').replaceChildren();$('priority-history').replaceChildren();$('priority-status').textContent='正在读取当前档案偏好与历史……';
+ const [prefs,analyses,history]=await Promise.all([api('preferences',{profile_id:owner}),api('analysis-history',{profile_id:owner}),api('comparison-list',{profile_id:owner})]);
+ if(!trackingMatches(owner,'compare',epoch))return;
+ preferenceRevision=prefs.revision;preferenceSnapshot=prefs.body;
+ $('preferred-directions').value=prefs.body.directions.join('，');$('preferred-cities').value=prefs.body.cities.join('，');$('preference-status').textContent='已读取保存偏好 · 修订 '+prefs.revision;
+ const empty=node('option','请选择用于比较的规则分析');empty.value='';$('priority-analysis').append(empty);
+ for(const entry of analyses.analyses){const option=node('option',entry.titles.join(' → ')+' · '+entry.created);option.value=entry.analysis_id;$('priority-analysis').append(option);}
+ for(const item of history.comparisons){const button=node('button',item.titles.join(' → ')+' · '+item.created,'version-button');button.onclick=()=>openComparison(item.comparison_id);$('priority-history').append(button);}
+ if(!history.comparisons.length)$('priority-history').append(node('p','暂无比较历史。'));
+ $('priority-status').textContent='先保存偏好，再选择分析进行比较；未保存的输入不会参与排序。';
+}
+function splitPreference(value){return [...new Set(value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean))];}
+function presentWorkflow(endpoint,payload,title,preview){
+ if(workflowPending){$('workflow-error').textContent='原操作结果尚待确认；这里显示原档案、原内容，重试不会改为新的操作。';$('workflow-dialog').showModal();return;}
+ workflowPending={endpoint,payload,owner:profileId,section:view};workflowAttempted=false;
+ $('workflow-title').textContent=title;$('workflow-preview').textContent='所属档案：'+(profiles.find(p=>p.id===profileId)?.label||'当前档案')+'\n'+readablePreview(preview);$('workflow-error').textContent='';$('workflow-submit').disabled=false;$('workflow-dialog').showModal();
+}
+$('save-preferences').onclick=()=>presentWorkflow('preferences-save',{profile_id:profileId,revision:preferenceRevision,body:{directions:splitPreference($('preferred-directions').value),cities:splitPreference($('preferred-cities').value)},operation_id:uid()},'确认保存排序偏好',{原偏好:preferenceSnapshot,新偏好:{方向:splitPreference($('preferred-directions').value),地点:splitPreference($('preferred-cities').value)}});
+$('workflow-close').onclick=()=>{if(workflowSending)return;if(!workflowAttempted)workflowPending=null;$('workflow-dialog').close();};
+$('workflow-dialog').oncancel=e=>{if(workflowSending)e.preventDefault();else if(!workflowAttempted)workflowPending=null;};
+$('workflow-submit').onclick=async()=>{
+ if(!workflowPending || workflowSending)return;
+ workflowSending=true;workflowAttempted=true;const pending=workflowPending;setModalBusy('workflow-dialog',true);
+ try{
+  const result=await api(pending.endpoint,pending.payload);if(result.saved!==true)throw new Error('操作结果待核对，请重试原操作。');
+  workflowPending=null;$('workflow-dialog').close();
+  if(profileId===pending.owner && view===pending.section){if(view==='compare')await loadPriority();else if(view==='actions')await loadActions();showNotice('修改已确认并保存；历史结果保持原快照。');}
+ }catch(error){$('workflow-error').textContent=error.message;if([404,409,422].includes(error.httpStatus)){workflowPending=null;workflowAttempted=false;$('workflow-error').textContent+=' 请关闭预览，重新读取后核对。';}}
+ finally{workflowSending=false;setModalBusy('workflow-dialog',false);$('workflow-submit').disabled=!workflowPending;}
+};
+$('reload-priority').onclick=()=>{void loadPriority().catch(error=>showNotice(error.message,true));};
+$('calculate-priority').onclick=async()=>{
+ if(!$('priority-analysis').value){$('priority-status').textContent='请先选择一个完整的规则分析。';return;}
+ if(!priorityCommand)priorityCommand={profile_id:profileId,analysis_id:$('priority-analysis').value,preference_revision:preferenceRevision,operation_id:uid()};
+ const command=priorityCommand,epoch=trackingEpoch;
+ $('calculate-priority').disabled=true;
+ try{const result=await api('comparisons',command);if(result.saved!==true)throw new Error('比较保存结果待核对，请重试原请求。');priorityCommand=null;if(trackingMatches(command.profile_id,'compare',epoch)){await loadPriority();await openComparison(result.comparison_id);}}
+ catch(error){if([404,409,422].includes(error.httpStatus))priorityCommand=null;if(profileId===command.profile_id)$('priority-status').textContent=error.message+' 结果不确定时将重试同一比较。';}
+ finally{$('calculate-priority').disabled=false;}
+};
+async function openComparison(id){
+ const owner=profileId,epoch=trackingEpoch;
+ try{const result=await api('comparison',{profile_id:owner,comparison_id:id});if(trackingMatches(owner,'compare',epoch)){comparisonCurrent=result;renderComparison(result);}}
+ catch(error){if(trackingMatches(owner,'compare',epoch))showNotice(error.message,true);}
+}
+function renderComparison(result){
+ const root=$('priority-result'),context=result.context;root.replaceChildren();
+ root.append(node('h2','已保存比较 · '+context.calculated_on),node('p','规则：'+context.rule_version+'；当时偏好：方向 '+(context.preferences.body.directions.join('、')||'中立')+' / 地点 '+(context.preferences.body.cities.join('、')||'中立'),'note'));
+ if(result.changes_since.length)root.append(node('p',result.changes_since.join('；')+'。此处仍是历史快照，请重新比较获取新结果。','note'));
+ for(const group of ['active','separate']){
+  root.append(node('h3',group==='active'?'可继续核对的岗位（不代表招聘已有效）':'单列岗位：不考虑 / 关闭 / 已过期'));
+  let number=0;
+  for(const row of result.result.filter(r=>r.group===group)){
+   const card=node('section',undefined,'card');card.append(node('h2',(group==='active'?String(++number)+'．':'')+row.title+' · V'+row.number));
+   card.append(node('p',(row.metadata.company||'公司未知')+' · '+(row.metadata.city||'地点未知')+' · '+row.state.application_status));
+   for(const reason of row.reasons)card.append(node('p',reason));
+   card.append(node('p','资格未核对；来源：'+(row.metadata.source||'未知')+'；核对日期：'+(row.metadata.checked_on||'未知'),'muted'));
+   const source=node('details'),body=node('div');source.append(node('summary','展开所用版本与原规则证据'));
+   const snapshot=context.analysis_context.snapshots.find(s=>s.version_id===row.version_id);previewBody(body,snapshot.body);
+   const index=context.analysis_context.snapshots.indexOf(snapshot)-1;body.append(node('pre',JSON.stringify(context.reports[index].matches,null,2)));source.append(body);card.append(source);root.append(card);
+  }
+ }
+ const resume=context.analysis_context.snapshots[0],resumeDetail=node('details'),resumeBody=node('div');resumeDetail.append(node('summary','比较使用的简历 · '+resume.body.title+' · V'+resume.number));previewBody(resumeBody,resume.body);resumeDetail.append(resumeBody);root.append(resumeDetail);
+ const tasks=node('button','预览本次差距的共享行动','primary');tasks.onclick=()=>previewGapTasks(result.id);root.append(tasks);
+ root.scrollIntoView?.({block:'start'});
+}
+async function previewGapTasks(comparisonId){
+ if(gapCommand){$('gap-error').textContent='原确认结果待核对，将使用原预览内容重试。';$('gap-dialog').showModal();return;}
+ const owner=profileId,epoch=trackingEpoch;
+ try{
+  const result=await api('task-preview',{profile_id:owner,comparison_id:comparisonId,operation_id:uid()});
+  if(!trackingMatches(owner,'compare',epoch) || comparisonCurrent?.id!==comparisonId)return;
+  gapPreview={...result,profile_id:owner};gapRows=[];$('gap-items').replaceChildren();$('gap-error').textContent='';
+  for(const [index,item] of result.items.entries()){
+   const card=node('section',undefined,'chat-message'),check=node('input');check.type='checkbox';check.checked=true;const label=node('label');label.append(check,node('span','保存：'+item.title));card.append(label);
+   const title=node('input'),detail=node('textarea');title.value=item.title;title.maxLength=200;detail.value=item.detail;detail.maxLength=2000;
+   const titleLabel=node('label','共享行动标题 '+(index+1)),detailLabel=node('label','共享行动内容 '+(index+1));title.id='gap-name-'+index;detail.id='gap-detail-'+index;titleLabel.htmlFor=title.id;detailLabel.htmlFor=detail.id;
+   card.append(node('p','关联 '+item.job_version_ids.length+' 个岗位版本：'+item.job_titles.join('；')+'；'+(item.existing_action_id?'复用已有行动，保留当前完成状态':'新建待完成任务')),titleLabel,title,detailLabel,detail);$('gap-items').append(card);gapRows.push({check,title,detail,key:item.key});
+  }
+  if(!result.items.length)$('gap-items').append(node('p','没有需要生成的必需技能差距任务。'));
+  $('gap-submit').disabled=!result.items.length;$('gap-dialog').showModal();
+ }catch(error){showNotice(error.message,true);}
+}
+$('gap-close').onclick=()=>{if(!gapSending)$('gap-dialog').close();};
+$('gap-submit').onclick=async()=>{
+ if(gapSending || !gapPreview)return;
+ if(!gapCommand){const items=gapRows.filter(r=>r.check.checked).map(r=>({key:r.key,title:r.title.value,detail:r.detail.value}));if(!items.length){$('gap-error').textContent='至少勾选一项行动。';return;}gapCommand={profile_id:gapPreview.profile_id,preview_id:gapPreview.preview_id,items,confirmed:true,operation_id:uid()};}
+ gapSending=true;setModalBusy('gap-dialog',true);const command=gapCommand;
+ try{const result=await api('task-confirm',command);if(result.saved!==true)throw new Error('共享行动保存待核对。');gapCommand=null;$('gap-dialog').close();if(profileId===command.profile_id)showNotice('共享行动已保存，可在“行动与投递”查看；同一差距复用原任务。');}
+ catch(error){$('gap-error').textContent=error.message;const correctable=[413,415,422].includes(error.httpStatus);if(correctable){gapCommand=null;$('gap-error').textContent+=' 当前编辑保留，请修正或减少选中项后再次确认。';}else if([404,409].includes(error.httpStatus)){gapCommand=null;gapPreview=null;$('gap-error').textContent+=' 当前内容保留，请关闭并重新预览核对关联行动。';}else{$('gap-error').textContent+=' 重试将使用原勾选和编辑内容。';}for(const r of gapRows){r.check.disabled=!correctable;r.title.disabled=!correctable;r.detail.disabled=!correctable;}}
+ finally{gapSending=false;setModalBusy('gap-dialog',false);$('gap-submit').disabled=!gapPreview;}
+};
+async function loadActions(){
+ const owner=profileId,epoch=++trackingEpoch;$('saved-actions').replaceChildren();$('tracked-jobs').replaceChildren();
+ const [actions,jobs]=await Promise.all([api('actions',{profile_id:owner}),api('jobs',{profile_id:owner})]);
+ if(!trackingMatches(owner,'actions',epoch))return;
+ taskItems=actions.actions;
+ for(const action of taskItems){const card=node('section',undefined,'chat-message');card.append(node('h3',action.body.title),node('p',action.body.detail),node('p',(taskLabels[action.body.status]||'待核对')+' · 修订 '+action.revision+' · 关联岗位版本 '+action.body.job_version_ids.length));
+  card.append(node('small',(action.links||[]).map(link=>link.title+' · V'+link.number).join('；')));
+  const history=node('button','行动历史：'+action.body.title);history.onclick=()=>workflowHistory('task-history',{profile_id:owner,action_id:action.action_id},'行动变更历史',owner,epoch);card.append(history);
+  if(action.body.status!=='merged'){const edit=node('button','管理行动：'+action.body.title);edit.onclick=()=>openTask(action);card.append(edit);}else card.append(node('p','已明确合并到另一行动；原内容与历史保留。','note'));
+  $('saved-actions').append(card);
+ }
+ if(!taskItems.length)$('saved-actions').append(node('p','暂无明确确认的行动。请先比较并预览共享行动，或确认聊天提案。'));
+ for(const job of jobs.jobs){const card=node('section',undefined,'chat-message');card.append(node('h3',job.title),node('p',(job.metadata.company||'公司未知')+' · '+availabilityLabels[job.state.availability]+' · '+job.state.application_status));
+  const change=node('button','修改岗位状态：'+job.title);change.onclick=()=>{selectedJob=job;$('job-title').textContent='修改岗位：'+job.title;$('job-before').textContent='当前：'+availabilityLabels[job.state.availability]+' / '+job.state.application_status+'；修订 '+job.state.revision;$('job-availability').value=job.state.availability;$('job-application').value=job.state.application_status;$('job-note').value='';$('job-dialog').showModal();};
+  const history=node('button','投递历史：'+job.title);history.onclick=()=>workflowHistory('job-history',{profile_id:owner,document_id:job.id},'岗位与投递变更历史',owner,epoch);card.append(change,history);$('tracked-jobs').append(card);
+ }
+ if(!jobs.jobs.length)$('tracked-jobs').append(node('p','暂无岗位资料。'));
+}
+async function workflowHistory(endpoint,payload,title,owner,epoch){try{const result=await api(endpoint,payload);if(!trackingMatches(owner,'actions',epoch))return;$('history-title').textContent=title;$('history-body').replaceChildren();const kinds={legacy_import:'保留旧行动',create_gap:'确认差距行动',link_gap:'补充差距关联',edit:'明确修改行动',merge_target:'保留行动并合并关联',merge_source:'行动明确合并到另一项',create_chat_proposal:'确认聊天提案'};for(const event of result.events)$('history-body').append(node('h3',event.created+(event.body.kind?' · '+(kinds[event.body.kind]||'明确变更'):'')),node('pre',readablePreview({变更前:readableState(event.body.before),变更后:readableState(event.body.after),备注:event.body.note||'无'})));if(!result.events.length)$('history-body').append(node('p','暂无显式变更记录。'));$('history-dialog').showModal();}catch(error){if(profileId===owner)showNotice(error.message,true);}}
+$('reload-actions').onclick=()=>{void loadActions().catch(error=>showNotice(error.message,true));};
+$('job-close').onclick=()=>$('job-dialog').close();
+$('job-preview').onclick=()=>{if(!selectedJob)return;const after={availability:$('job-availability').value,application_status:$('job-application').value,note:$('job-note').value};$('job-dialog').close();presentWorkflow('job-state',{profile_id:profileId,document_id:selectedJob.id,revision:selectedJob.state.revision,...after,confirmed:true,operation_id:uid()},'确认岗位状态变更：'+selectedJob.title,{原状态:readableState(selectedJob.state),变更后:readableState(after),备注:after.note||'无'});};
+function openTask(task){selectedTask=task;$('task-name').value=task.body.title;$('task-detail').value=task.body.detail;$('task-status').value=task.body.status;$('task-merge-target').replaceChildren();const empty=node('option','请选择保留的另一行动');empty.value='';$('task-merge-target').append(empty);for(const target of taskItems.filter(t=>t.action_id!==task.action_id && t.body.status!=='merged')){const option=node('option',target.body.title+' · '+taskLabels[target.body.status]);option.value=target.action_id;$('task-merge-target').append(option);}$('task-dialog').showModal();}
+$('task-close').onclick=()=>$('task-dialog').close();
+$('task-edit-preview').onclick=()=>{if(!selectedTask)return;const body={title:$('task-name').value,detail:$('task-detail').value,status:$('task-status').value};$('task-dialog').close();presentWorkflow('task-edit',{profile_id:profileId,action_id:selectedTask.action_id,revision:selectedTask.revision,...body,confirmed:true,operation_id:uid()},'确认行动修改',{原行动:taskPreviewInfo(selectedTask),修改后:readableState(body)});};
+$('task-merge-preview').onclick=()=>{const target=taskItems.find(t=>t.action_id===$('task-merge-target').value);if(!selectedTask||!target)return;$('task-dialog').close();presentWorkflow('task-merge',{profile_id:profileId,action_id:selectedTask.action_id,target_action_id:target.action_id,revision:selectedTask.revision,target_revision:target.revision,confirmed:true,operation_id:uid()},'确认手动合并行动',{合并来源:taskPreviewInfo(selectedTask),保留行动:taskPreviewInfo(target),说明:'保留对方标题、内容和状态，仅合并岗位关联；来源标为已合并且保留历史。'});};
 window.addEventListener('beforeunload',e=>{if(saving||failedSave||serial>savedSerial||$('chat-question').value){e.preventDefault();e.returnValue='';}});
 if(matchMedia('(max-width:1100px)').matches)$('context').open=false;
+const timerModeNames={stopwatch:'正计时',countdown:'倒计时',focus:'番茄专注',break:'番茄休息'};
+const timerStatusNames={running:'运行中',paused:'已暂停',completed:'已到期',stopped:'提前结束'};
+function timerFormat(ms,roundUp=false){const sec=Math.max(0,roundUp?Math.ceil(ms/1000):Math.floor(ms/1000));return (sec>=3600?String(Math.floor(sec/3600)).padStart(2,'0')+':':'')+String(Math.floor(sec/60)%60).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');}
+function toolsMatches(owner,epoch){return profileId===owner && view==='tools' && toolsEpoch===epoch;}
+function renderTimer(){
+ const active=toolsSnapshot?.active,pending=timerCommands.has(profileId),busy=timerBusy.has(profileId),ready=toolsOwner===profileId && !!toolsSnapshot;
+ $('timer-start').disabled=!ready || !!active || pending || busy;
+ $('timer-mode').disabled=!!active || pending || busy;$('timer-duration').disabled=!!active || pending || busy;
+ for(const action of ['pause','resume','stop']){const b=$('timer-'+action);b.hidden=!active || (action==='pause' && active.status!=='running') || (action==='resume' && active.status!=='paused');b.disabled=!ready || pending || busy;}
+ $('timer-retry').hidden=!pending;$('timer-retry').disabled=busy;
+ if(!ready){$('timer-state').textContent='计时状态待读取 / 核对';$('timer-clock').textContent='—';return;}
+ if(!active){$('timer-state').textContent='暂无活动计时 · 可开始新计时';$('timer-clock').textContent='00:00';return;}
+ $('timer-mode').value=active.mode;$('timer-duration-field').hidden=active.mode!=='countdown';
+ if(active.mode==='countdown')$('timer-duration').value=String(active.duration_ms/1000);
+ const projected=toolsSnapshot.server_now_ms+Math.max(0,performance.now()-toolsClockBase);
+ let elapsed=active.elapsed_ms+(active.status==='running'?Math.max(0,projected-toolsSnapshot.server_now_ms):0);
+ if(active.duration_ms!==null)elapsed=Math.min(elapsed,active.duration_ms);
+ $('timer-state').textContent=timerModeNames[active.mode]+' · '+timerStatusNames[active.status]+' · 已保存至本机';
+ $('timer-clock').textContent=timerFormat(active.duration_ms===null?elapsed:active.duration_ms-elapsed,active.duration_ms!==null);
+}
+function scheduleTimerTick(owner,epoch){
+ clearTimeout(toolsTick);
+ toolsTick=setTimeout(()=>{if(!toolsMatches(owner,epoch))return;renderTimer();
+ const active=toolsSnapshot?.active,projected=(toolsSnapshot?.server_now_ms||0)+Math.max(0,performance.now()-toolsClockBase);
+ if(!timerBusy.has(owner) && (performance.now()-toolsLoadedAt>=10000 || (active?.status==='running' && active.deadline_ms!==null && projected>=active.deadline_ms))){void loadTimers();}
+ else scheduleTimerTick(owner,epoch);
+ },250);
+}
+async function loadTimers(){
+ const owner=profileId,epoch=++toolsEpoch;clearTimeout(toolsTick);if(!owner || view!=='tools')return;
+ if(toolsOwner!==owner){toolsSnapshot=null;$('timer-history').replaceChildren();$('timer-alert').textContent='';$('timer-message').textContent='';}
+ toolsOwner=owner;renderTimer();
+ try{
+ const result=await api('timers',{profile_id:owner});if(!toolsMatches(owner,epoch))return;
+ toolsSnapshot=result;toolsClockBase=performance.now();toolsLoadedAt=toolsClockBase;renderTimer();$('timer-history').replaceChildren();
+ for(const record of result.history){const card=node('div',undefined,'note');card.append(node('strong',timerModeNames[record.mode]+' · '+timerStatusNames[record.status]),node('p','累计 '+timerFormat(record.elapsed_ms)+'；开始 '+new Date(record.created_ms).toLocaleString()+'；结束 '+new Date(record.ended_ms).toLocaleString()));$('timer-history').append(card);}
+ if(!result.history.length)$('timer-history').append(node('p','暂无计时记录。'));
+ scheduleTimerTick(owner,epoch);
+ const due=result.history.filter(record=>record.status==='completed' && !record.notified);
+ for(const record of due){if(!toolsMatches(owner,epoch))return;const claim=await api('timer-notify',{profile_id:owner,timer_id:record.id});if(!toolsMatches(owner,epoch))return;if(claim.claimed)$('timer-alert').textContent=timerModeNames[record.mode]+'已到期，记录已保存。请手动选择下一轮。';}
+ }catch(error){if(toolsMatches(owner,epoch)){toolsSnapshot=null;renderTimer();$('timer-message').textContent=error.message+' 请重新读取；未宣称操作成功。';}}
+}
+async function sendTimerCommand(){
+ const owner=profileId,command=timerCommands.get(owner);if(!command || timerBusy.has(owner))return;
+ timerBusy.add(owner);renderTimer();
+ try{
+ await api(command.path,command.body);
+ if(timerCommands.get(owner)===command)timerCommands.delete(owner);
+ if(profileId===owner && view==='tools'){await loadTimers();$('timer-message').textContent='计时操作已保存；以上状态以重新读取结果为准。';}
+ }catch(error){
+ if([404,409,422].includes(error.httpStatus) && timerCommands.get(owner)===command)timerCommands.delete(owner);
+ if(profileId===owner && view==='tools'){if([404,409,422].includes(error.httpStatus))await loadTimers();$('timer-message').textContent=error.message+(timerCommands.has(owner)?' 结果待核对；请重试原计时操作。':' 请核对当前状态后再操作。');}
+ }finally{timerBusy.delete(owner);if(profileId===owner && view==='tools')renderTimer();}
+}
+$('timer-mode').onchange=()=>{$('timer-duration-field').hidden=$('timer-mode').value!=='countdown';};
+$('timer-start').onclick=()=>{
+ if(timerCommands.has(profileId) || timerBusy.has(profileId) || !toolsSnapshot || toolsSnapshot.active)return;
+ const mode=$('timer-mode').value,seconds=Number($('timer-duration').value);
+ if(mode==='countdown' && (!Number.isInteger(seconds) || seconds<1 || seconds>86400)){$('timer-message').textContent='倒计时请输入1—86400的整数秒数。';return;}
+ timerCommands.set(profileId,{path:'timer-start',body:{profile_id:profileId,mode,...(mode==='countdown'?{duration_seconds:seconds}:{}),operation_id:uid()}});return sendTimerCommand();
+};
+for(const action of ['pause','resume','stop'])$('timer-'+action).onclick=()=>{
+ const active=toolsSnapshot?.active;if(!active || timerCommands.has(profileId) || timerBusy.has(profileId))return;
+ timerCommands.set(profileId,{path:'timer-control',body:{profile_id:profileId,timer_id:active.id,revision:active.revision,action,operation_id:uid()}});return sendTimerCommand();
+};
+$('timer-retry').onclick=sendTimerCommand;$('timer-reload').onclick=()=>{void loadTimers();};
+window.addEventListener('focus',()=>{if(view==='tools' && profileId)void loadTimers();});
 refreshAll().catch(error=>showNotice(error.message+' 可点击“重新读取资料”重试。',true));
 api('chat-config').then(config=>{chatMode=config.mode;const label={disabled:'聊天关闭',fixture:'本机替身 · 无外发',qwen:'千问已启用 · 发送前确认外发'}[chatMode];$('chat-mode-banner').textContent=label;$('chat-mode-pill').textContent=label;}).catch(()=>{$('chat-mode-banner').textContent='聊天模式未确认';});
 </script>
