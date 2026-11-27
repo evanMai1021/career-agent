@@ -8,6 +8,16 @@
 
 ---
 
+## 界面预览
+
+以下为基于纯合成数据的本机灰黑深色界面（`/workspace/chat` 自由聊天与联网/指令预览，以及 `/workspace` 共享行动工作台）：
+
+![自由聊天界面预览：深色布局、联网检索卡片、本机指令确认与工具条](docs/images/careeragent-dark-chat.png)
+
+![求职工作台界面预览：共享行动管理与投递记录深色布局](docs/images/careeragent-dark-workspace.png)
+
+---
+
 ## 核心功能模块
 
 ### 1. 自由聊天与多模态助手（`/workspace/chat`）

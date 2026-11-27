@@ -4,7 +4,7 @@
 
 ## 起点与复用边界
 
-- 当前功能分支 `codex/v1-10-workspace`，实现提交 `012e951`。实施前重新检查HEAD和未提交改动，保留本次文档勘误及用户其他修改，不自动切分支。
+- 功能开发提交基线 `012e951`。实施前重新检查HEAD和未提交改动，保留本次文档勘误及用户其他修改，不自动切分支。
 - 阶段2已保存profiles/documents/drafts/versions/receipts，Schema 1已有runs表。简历与JD分开存储，确认版本只读；纯文字版本的analysis_ready为false。
 - `career_agent/imports/file_importer.py` 已有PDF/TXT/DOCX提取、片段位置、工作进程限制和固定错误，不复制解析器，不增加OCR或新格式。
 - `career_agent/services/private_case_runner.py` 的 `analyse_private_case` 已封装严格校验、原有四态匹配和trusted_facts构造。新工作台只负责组合合法版本输入及保存结果，不改变核心判定规则。
