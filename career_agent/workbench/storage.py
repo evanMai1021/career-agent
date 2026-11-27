@@ -12,7 +12,7 @@ from uuid import uuid4
 from career_agent.workbench.models import validate_snapshot
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 11
 
 
 class StoreError(ValueError):
@@ -99,7 +99,35 @@ class WorkspaceStore:
 
     def _migrate(self, db, version):
         """每次升级在同一事务内执行；未来迁移仍须先备份，不使用executescript隐式提交。"""
+        self._migrate_legacy(db, version)
+        if version < 5 <= SCHEMA_VERSION:
+            from career_agent.workbench.free_chat import migrate_free_chat
+            migrate_free_chat(db)
+        if version < 6 <= SCHEMA_VERSION:
+            from career_agent.workbench.free_operations import migrate_free_operations
+            migrate_free_operations(db)
+        if version < 7 <= SCHEMA_VERSION:
+            from career_agent.workbench.free_memory import migrate_free_memory
+            from career_agent.workbench.free_attachments import migrate_free_attachments
+            migrate_free_memory(db)
+            migrate_free_attachments(db)
+        if version < 8 <= SCHEMA_VERSION:
+            from career_agent.workbench.free_research import migrate_free_research
+            migrate_free_research(db)
+        if version < 9 <= SCHEMA_VERSION:
+            from career_agent.workbench.study import migrate_study
+            migrate_study(db)
+        if version < 10 <= SCHEMA_VERSION:
+            from career_agent.workbench.lifecycle import migrate_lifecycle
+            migrate_lifecycle(db)
+        if version < 11 <= SCHEMA_VERSION:
+            from career_agent.workbench.free_chat import migrate_free_chat_v11
+            migrate_free_chat_v11(db)
+
+    def _migrate_legacy(self, db, version):
         from career_agent.workbench.timing import migrate_timing
+        if version >= 4:
+            return
         if version == 3:
             migrate_timing(db)
             return
@@ -219,7 +247,7 @@ class WorkspaceStore:
                 versions.append(item)
             return {"document": document, "draft": draft, "versions": versions}
 
-    def create_document(self, request):
+    def create_document(self, request, *, db=None):
         payload = request.model_dump()
         def operation(db):
             self._profile(db, request.profile_id)
@@ -228,7 +256,7 @@ class WorkspaceStore:
             db.execute("INSERT INTO drafts VALUES(?,?,?,?,?)",
                        (document_id, request.profile_id, 0, encode(payload["body"]), timestamp))
             return {"document_id": document_id, "revision": 0, "saved": True}
-        return self._write("create_document", payload, operation)
+        return operation(db) if db is not None else self._write("create_document", payload, operation)
 
     def save_draft(self, request):
         payload = request.model_dump()
@@ -242,7 +270,7 @@ class WorkspaceStore:
             return {"document_id": request.document_id, "revision": request.revision + 1, "saved": True}
         return self._write("save_draft", payload, operation)
 
-    def confirm_version(self, request):
+    def confirm_version(self, request, *, db=None):
         payload = request.model_dump()
         def operation(db):
             document = self._document(db, request.profile_id, request.document_id)
@@ -266,7 +294,7 @@ class WorkspaceStore:
             db.execute("INSERT INTO versions VALUES(?,?,?,?,?,?,?,?)",
                        (version_id, request.document_id, request.profile_id, number, encode(body), int(ready), now(), request.revision))
             return {"version_id": version_id, "number": number, "analysis_ready": ready, "saved": True}
-        return self._write("confirm_version", payload, operation)
+        return operation(db) if db is not None else self._write("confirm_version", payload, operation)
 
     def interrupt_runs(self):
         """仅供服务启动时调用；不自动重发此前运行中的请求。"""

@@ -40,10 +40,13 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(WorkspaceConfig.decode(config.encode()), config)
         self.assertEqual(set(json.loads(config.encode())), {"demo_port", "import_port", "private_port", "model_enabled"})
         self.assertNotIn("case_file", config.encode())
+        wb = WorkspaceConfig(8130, 8132, None, False, workbench_enabled=True)
+        self.assertEqual(WorkspaceConfig.decode(wb.encode()), wb)
+        self.assertEqual(set(json.loads(wb.encode())), {"demo_port", "import_port", "private_port", "model_enabled", "workbench_enabled"})
 
     def test_invalid_configuration_rejected(self):
         for change in [{"demo_port": True}, {"import_port": 0}, {"private_port": 65536},
-                       {"private_port": 8130}, {"model_enabled": 1}, {"demo_port": "8130"}]:
+                       {"private_port": 8130}, {"model_enabled": 1}, {"demo_port": "8130"}, {"workbench_enabled": 1}]:
             with self.subTest(change=change), self.assertRaises(ValueError):
                 WorkspaceConfig(**(dict(demo_port=8130, import_port=8132) | change))
         for raw in ['null', '[]', '{}', '"private-value"', self.config().encode()[:-1]+',"path":"secret"}', 'x'*257]:
@@ -58,6 +61,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("本次启动未配置", response.text)
         self.assertIn("--case-file", response.text)
         self.assertNotIn('href="http://127.0.0.1:8131/private"', response.text)
+        self.assertNotIn("/workspace/chat", response.text)
         self.assertIn("不是实时健康监测", response.text)
         self.assertIn("关闭：", response.text)
         self.assertNotIn("<script", response.text)
@@ -144,9 +148,26 @@ class WorkspaceTests(unittest.TestCase):
         with patch("career_agent.services.file_import_server.create_import_app") as factory, self.assertRaises(ValueError):
             build_app(args)
         factory.assert_not_called()
+        mismatch = SimpleNamespace(service="import", port=8132, enable_model_format=False, workspace=False,
+                                   workspace_config=WorkspaceConfig(8130, 8132, workbench_enabled=True).encode())
+        with patch("career_agent.services.file_import_server.create_import_app") as factory, self.assertRaises(ValueError):
+            build_app(mismatch)
+        factory.assert_not_called()
         args.workspace_config = self.config().encode()
         app = build_app(args)
         self.assertEqual(app.state.workspace, self.config())
+
+    def test_workbench_enabled_home_and_navigation_expose_workspace_routes(self):
+        config = WorkspaceConfig(8130, 8132, None, False, workbench_enabled=True)
+        app = create_app()
+        install_workspace(app, config, "demo")
+        with TestClient(app, base_url="http://127.0.0.1:8130", client=("127.0.0.1", 40000)) as client:
+            home = client.get("/").text
+            for route in ("/workspace", "/workspace/chat", "/workspace/study", "/workspace/retention"):
+                self.assertIn(f"http://127.0.0.1:8132{route}", home)
+            demo = client.get("/demo", headers=NAV).text
+            self.assertIn("http://127.0.0.1:8132/workspace", demo)
+            self.assertIn("http://127.0.0.1:8132/workspace/chat", demo)
 
 
 if __name__ == "__main__":

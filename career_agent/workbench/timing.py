@@ -53,15 +53,21 @@ class TimerStore:
         with self.store.transaction(write=True) as db:
             self.store._profile(db, owner)
             timestamp = self.clock()
-            rows = db.execute("SELECT * FROM timers WHERE profile_id=? AND status IN ('running','paused')", (owner,)).fetchall()
-            for row in rows:
-                self._settle(db, dict(row), timestamp)
-            active = db.execute("SELECT * FROM timers WHERE profile_id=? AND status IN ('running','paused')", (owner,)).fetchone()
+            active = self.active(db, owner, timestamp)
             history = db.execute("SELECT * FROM timers WHERE profile_id=? AND status IN ('completed','stopped') ORDER BY created_ms DESC,id DESC LIMIT 100", (owner,)).fetchall()
-            return {'active': self._snapshot(dict(active), timestamp) if active else None,
+            return {'active': active,
                     'history': [self._snapshot(dict(row), timestamp) for row in history], 'server_now_ms': timestamp}
 
-    def start(self, request):
+    def active(self, db, owner, timestamp=None):
+        timestamp = self.clock() if timestamp is None else timestamp
+        row = db.execute("SELECT * FROM timers WHERE profile_id=? AND status IN ('running','paused')", (owner,)).fetchone()
+        if row:
+            row = self._settle(db, dict(row), timestamp)
+            if row['status'] in ('running', 'paused'):
+                return self._snapshot(row, timestamp)
+        return None
+
+    def start(self, request, *, db=None):
         def operation(db):
             self.store._profile(db, request.profile_id)
             timestamp = self.clock()
@@ -79,9 +85,9 @@ class TimerStore:
                 request.mode, 'running', duration, 0, timestamp, timestamp+duration if duration else None,
                 timestamp, timestamp, None, 0, 0))
             return {'saved': True, 'timer': self._snapshot(self._get(db, request.profile_id, timer_id), timestamp)}
-        return self.store._write('timer_start', request.model_dump(), operation)
+        return operation(db) if db is not None else self.store._write('timer_start', request.model_dump(), operation)
 
-    def control(self, request):
+    def control(self, request, *, db=None):
         def operation(db):
             row = self._get(db, request.profile_id, request.timer_id)
             if row['revision'] != request.revision:
@@ -104,7 +110,7 @@ class TimerStore:
                 updated_ms=?,revision=revision+1 WHERE id=?""", (status, elapsed, started, deadline,
                 timestamp if action == 'stop' else None, timestamp, row['id']))
             return {'saved': True, 'timer': self._snapshot(self._get(db, request.profile_id, row['id']), timestamp)}
-        return self.store._write('timer_control', request.model_dump(), operation)
+        return operation(db) if db is not None else self.store._write('timer_control', request.model_dump(), operation)
 
     def notify(self, owner, timer_id):
         # 提醒不重放成功回执：响应丢失宁可漏看，不重复领取。历史状态始终保留。

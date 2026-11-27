@@ -4,17 +4,33 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>CareerAgent · 本机功能首页</title>
 <style>
-body{margin:0;background:#f2f6f7;color:#17394a;font:16px/1.7 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:32px 24px 60px}header{padding:28px;border-radius:20px;background:#123b4c;color:#fff}h1{font-size:clamp(26px,4vw,40px);margin:8px 0}h2{font-size:21px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0}section,.notice{padding:24px;border:1px solid #d9e5e8;border-radius:16px;background:white}a{color:#0b6683}section a{display:inline-block;padding:10px 14px;background:#126a7a;border-radius:8px;color:#fff}.tag{font-size:14px;color:#4c6979}li{margin:8px 0}small{color:#526b7a}
+:root{color-scheme:dark;--bg:#212121;--sidebar:#171717;--surface:#2a2a2a;--elevated:#2f2f2f;--ink:#ececec;--muted:#a3a3a3;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 20px 56px}
+header{padding:24px;border-radius:16px;background:var(--sidebar);border:1px solid var(--line)}
+h1{font-size:clamp(24px,3.5vw,34px);margin:6px 0;font-weight:650;letter-spacing:-.025em}
+h2{font-size:18px;margin:0 0 8px}
+p{margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:22px 0}
+section,.notice{padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+a{color:var(--ink)}
+section a{display:inline-block;margin:4px 6px 4px 0;padding:8px 14px;background:var(--elevated);border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:550}
+section a:hover{background:#383838}
+.tag{font-size:12px;color:var(--muted);margin-bottom:6px}
+ol{padding-left:20px;color:var(--muted)}
+li{margin:6px 0}
+small,.muted{color:var(--muted)}
 </style>
 </head>
 <body>
 <main>
-<header><p>CareerAgent · 本机工作入口</p><h1>先选择资料来源，再开始分析</h1><p>同一条启动命令，三个独立功能。页面可以互相跳转，资料不会自动混用。</p></header>
+<header><p class="tag">CareerAgent · 本机工作入口</p><h1>先选择资料来源，再开始工作</h1><p class="muted">同一条启动命令，独立功能入口。页面可互相跳转，资料不会自动混用。</p></header>
 <div class="grid"><!--WORKSPACE_CARDS--></div>
-<div class="notice"><h2>模型与服务状态</h2><p>模型整理：<!--MODEL_STATE--></p><p>这里显示本次启动配置，不是实时健康监测。请先等待终端显示“本次服务均已就绪”；配置不等于服务此刻仍可访问。任一工作进程退出时，统一启动器会停止本次其他服务，请处理后重启。</p></div>
-<h2>推荐操作路径</h2><ol><li>只想理解判定过程：打开模拟演示，对照输入、证据与预设。</li><li>处理新的虚构／脱敏文件：在导入页完成文字校对、可选模型整理、JSON 复验和明确确认，再分析当前草稿。</li><li>查看已整理的 JSON：使用指定资料快照页；它和导入页草稿不是同一份资料。</li></ol>
-<p>提取文字、模型建议与规则判定都不证明现实能力；分析完成不等于匹配成功或录用。</p>
-<small>仅用于 127.0.0.1 本机虚构／脱敏资料，无身份验证，不用于共享电脑、公网、代理或端口转发。不自动保存；离开导入页可能丢失草稿，建议在新标签页查看其他功能。</small>
+<div class="notice"><h2>模型与服务状态</h2><p>模型整理：<!--MODEL_STATE--></p><p class="muted">这里显示本次启动配置，不是实时健康监测。请先等待终端显示“本次服务均已就绪”；配置不等于服务此刻仍可访问。任一工作进程退出时，统一启动器会停止本次其他服务，请处理后重启。</p></div>
+<h2>推荐操作路径</h2><ol><li>日常自由对话与学习安排：进入「求职工作台与自由聊天」，按需建立本地档案与版本。</li><li>只想理解规则判定过程：打开「模拟演示」，对照输入、证据与预设。</li><li>处理新的虚构／脱敏文件：在「文件导入」完成文字校对、可选模型整理、JSON 复验和明确确认。</li></ol>
+<p class="muted">提取文字、模型建议与规则判定都不证明现实能力；分析完成不等于匹配成功或录用。</p>
+<small>仅用于 127.0.0.1 本机虚构／脱敏资料，无身份验证，不用于共享电脑、公网、代理或端口转发。</small>
 </main>
 </body>
 </html>

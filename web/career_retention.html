@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerAgent · 提醒与回收站</title>
+<style>[hidden]{display:none!important}</style>
+</head>
+<body class="ca-retention">
+<header class="ca-header">
+  <div class="ca-bar">
+    <a class="ca-brand" href="/workspace"><span aria-hidden="true">C</span>CareerAgent</a>
+    <!-- workbench navigation -->
+  </div>
+</header>
+<main>
+  <section class="panel"><h1>提醒与回收站</h1><label>本机档案<select id="profile"></select></label>
+    <details id="profile-create"><summary>添加本机档案</summary>
+      <div class="grid">
+        <label>档案名称<input id="profile-name" maxlength="80" placeholder="例如：日常练习档案"></label>
+      </div>
+      <label class="row"><input type="checkbox" id="profile-consent"> 同意将档案与设置保存在这台电脑</label>
+      <button type="button" id="add-profile">创建档案</button>
+    </details>
+    <p id="notice" role="status"></p></section>
+  <section class="panel"><h2>待处理提醒</h2><div id="reminders" class="stack"></div></section>
+  <section class="panel"><details><summary>清理与提醒设置</summary>
+    <p class="muted">空白表示关闭对应的清理或闲置提醒。启用后，每次在工作台打开时检查到期记录。</p>
+    <div class="grid">
+      <label>聊天自动移入回收站（天）<input id="chat_days" type="number" min="1" max="3650" list="ages"></label>
+      <label>已完成任务自动移入（天）<input id="task_days" type="number" min="1" max="3650" list="ages"></label>
+      <label>回收站保留（天）<input id="trash_days" type="number" min="1" max="3650"></label>
+      <label>未完成任务闲置提醒（天）<input id="idle_days" type="number" min="1" max="3650" list="ages"></label>
+      <label>重复弹窗间隔（天）<input id="repeat_days" type="number" min="1" max="3650"></label>
+      <label>最多弹窗次数<input id="repeat_limit" type="number" min="0" max="20"></label>
+      <label>提醒方式<select id="popup"><option value="false">页面提示</option><option value="true">页面提示与弹窗</option></select></label>
+    </div>
+    <datalist id="ages"><option value="90"></option><option value="180"></option></datalist>
+    <p class="muted">未完成任务只提醒。置顶和有关联的记录受保护。回收站保留期从移入当天起算。</p>
+    <button type="button" class="primary" id="save-settings">确认并应用设置</button>
+  </details></section>
+  <section class="panel"><h2>记录与置顶</h2><div class="row"><button type="button" id="trash">预览移入回收站</button>
+    <button type="button" id="refresh">重新读取</button></div><div id="active" class="stack"></div></section>
+  <section class="panel"><h2>回收站</h2><div class="row"><button type="button" id="restore">预览恢复</button>
+    <button type="button" id="purge">预览立即清理</button></div><div id="trash-list" class="stack"></div></section>
+</main>
+<dialog id="review" aria-labelledby="review-title">
+  <h2 id="review-title"></h2><p id="review-explain"></p><div id="review-items" class="stack"></div>
+  <p id="review-notice" role="status"></p><div class="row"><button id="cancel" type="button">取消</button><button id="confirm" type="button">确认执行</button></div>
+</dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const names={chat:"自由聊天",analysis_chat:"分析聊天",task:"任务"};
+const statuses={pending:"未完成",completed:"已完成",merged:"已合并"};
+const state={settings:null,items:[],selected:new Set(),preview:null,busy:false,owner:""};
+function node(tag,text,style){const n=document.createElement(tag);if(text)n.textContent=text;if(style)n.className=style;return n;}
+function button(text,action){const b=node("button",text);b.type="button";b.addEventListener("click",action);return b;}
+function notice(text,error=false){$("notice").textContent=text;$("notice").className=error?"warning":"";}
+function dateLabel(value){return value?new Date(value).toLocaleString("zh-CN",{timeZone:"Asia/Hong_Kong"}):"";}
+function key(item){return item.kind+":"+item.item_id;}
+async function api(path,body){
+  const headers={"x-careeragent-workspace":"local-workbench"},options={headers,cache:"no-store",signal:AbortSignal.timeout(10000)};
+  if(body){headers["content-type"]="application/json";options.method="POST";options.body=JSON.stringify(body);}
+  const response=await fetch("/workspace/api/"+path,options),result=await response.json();
+  if(!response.ok)throw Error(result.detail||"请求未完成。");
+  return result;
+}
+function retention(path,body={}){return api("retention/"+path,{profile_id:state.owner,...body});}
+function controls(){
+  for(const id of ["save-settings","trash","restore","purge","refresh","confirm"])$(id).disabled=state.busy||!state.owner;
+  $("profile").disabled=state.busy;
+  $("add-profile").disabled=state.busy;
+}
+async function run(action,errorTarget=null){
+  if(state.busy)return;
+  state.busy=true;controls();
+  try{await action();}catch(error){if(errorTarget)$(errorTarget).textContent=error.message;else notice(error.message,true);}
+  finally{state.busy=false;controls();}
+}
+function selection(item){
+  const card=node("article",null,"card");
+  const row=node("div",null,"row");
+  const label=node("label"),check=node("input");
+  check.type="checkbox";check.checked=state.selected.has(key(item));
+  check.addEventListener("change",()=>{if(check.checked)state.selected.add(key(item));else state.selected.delete(key(item));});
+  label.append(check,node("strong",item.title));
+  row.append(label,node("small",names[item.kind]+(statuses[item.status]?" · "+statuses[item.status]:""),"muted"));
+  if(!item.trashed)row.append(button(item.pinned?"取消置顶":"置顶",()=>run(async()=>{
+    const result=await retention("pin",{kind:item.kind,item_id:item.item_id,pinned:!item.pinned});
+    item.pinned=result.pinned;renderItems();
+  })));
+  card.append(row);
+  if(item.protection)card.append(node("p",item.protection,"warning"));
+  if(item.trashed)card.append(node("small","移入时间："+dateLabel(item.trashed),"muted"));
+  return card;
+}
+function renderItems(){
+  for(const [id,trash] of [["active",false],["trash-list",true]]){
+    const items=state.items.filter(item=>Boolean(item.trashed)===trash);
+    $(id).replaceChildren(...items.map(selection));
+    if(!items.length)$(id).append(node("p",trash?"回收站为空。":"暂无记录。","muted"));
+  }
+}
+const days=["chat_days","task_days","trash_days","idle_days","repeat_days","repeat_limit"];
+async function read(resetSettings=false){
+  if(!state.owner)return;
+  const {settings,items}=await retention("view");
+  const revision=state.settings?.revision;
+  state.settings=settings;state.items=items;state.selected.clear();renderItems();
+  if(resetSettings||revision!==settings.revision){
+    for(const id of days)$(id).value=settings[id]??"";
+    $("popup").value=String(settings.popup);
+  }
+}
+$("save-settings").addEventListener("click",()=>run(async()=>{
+  const values=Object.fromEntries(days.map(id=>[id,$(id).value===""?null:Number($(id).value)]));
+  await retention("settings",{...values,revision:state.settings.revision,popup:$("popup").value==="true",confirmed:true});
+  await read(true);notice("设置已保存。已到期的记录将在下次检查时按规则处理。");
+  document.dispatchEvent(new Event("retention-refresh"));
+}));
+function preview(action){
+  return run(async()=>{
+    const rows=state.items.filter(item=>state.selected.has(key(item))&&Boolean(item.trashed)===(action!=="trash"));
+    if(!rows.length){notice("请先勾选对应列表中的记录。",true);return;}
+    if(rows.length>20){notice("每次最多选择 20 条。",true);return;}
+    state.preview=await retention("preview",{action,items:rows.map(({kind,item_id})=>({kind,item_id}))});
+    $("review-title").textContent={trash:"移入回收站",restore:"恢复记录",purge:"永久清理"}[action];
+    $("review-explain").textContent={trash:"这些记录会从正常列表隐藏，在保留期内可恢复。",
+      restore:"将以下记录恢复到原有列表。",purge:"确认后下列记录会从当前资料库清除，无法从回收站恢复。独立保存的资料和记忆继续保留。"}[action];
+    $("review-items").replaceChildren(...state.preview.items.map(item=>node("p",names[item.kind]+" · "+item.title,"card")));
+    $("review-notice").textContent="";$("confirm").className=action==="purge"?"danger":"primary";$("review").showModal();
+  });
+}
+for(const action of ["trash","restore","purge"])$(action).addEventListener("click",()=>preview(action));
+$("confirm").addEventListener("click",()=>run(async()=>{
+  const result=await retention("confirm",{preview_id:state.preview.preview_id,confirmed:true});
+  $("review").close();await read();notice({trash:"已移入回收站",restore:"已恢复",purge:"已清理"}[result.action]+" "+result.count+" 条记录。");
+  document.dispatchEvent(new Event("retention-refresh"));
+},"review-notice"));
+$("cancel").addEventListener("click",()=>$("review").close());
+$("refresh").addEventListener("click",()=>run(async()=>{await read(true);document.dispatchEvent(new Event("retention-refresh"));}));
+$("profile").addEventListener("change",()=>run(async()=>{
+  state.owner=$("profile").value;
+  sessionStorage.setItem("careeragent-active-profile",state.owner);
+  sessionStorage.setItem("careeragent-retention-profile",state.owner);
+  notice("");await read(true);document.dispatchEvent(new Event("retention-refresh"));
+}));
+document.addEventListener("retention-reminders",event=>{
+  const reminders=event.detail.reminders;
+  if(!reminders.length){$("reminders").replaceChildren(node("p","当前没有待处理提醒。","muted"));return;}
+  $("reminders").replaceChildren(...reminders.map(item=>{
+    const card=node("article",null,"card"), actions=node("div",null,"row");
+    card.append(node("strong",item.title),node("p",item.kind==="study"?"已到学习计划时间":"未完成任务长期未更新","muted"));
+    const days=node("input");days.type="number";days.min="1";days.max="3650";days.value=state.settings?.repeat_days||7;
+    const label=node("label","延后天数 ");label.append(days);
+    const change=action=>run(async()=>{
+      const delay=Number(days.value);
+      if(action==="snooze"&&(!Number.isInteger(delay)||delay<1||delay>3650)){notice("请输入 1 至 3650 天。",true);return;}
+      await retention("reminder",{reminder_id:item.id,action,days:action==="snooze"?delay:null,
+        operation_id:crypto.randomUUID().replaceAll("-","")});
+      notice(action==="keep"?"已保留任务并关闭本条提醒。":"已延后提醒。");
+      document.dispatchEvent(new Event("retention-refresh"));
+    });
+    actions.append(label,button("稍后提醒",()=>change("snooze")),button("保留任务",()=>change("keep")));card.append(actions);return card;
+  }));
+  if(!state.busy&&state.owner){
+    // Refresh lists without replacing the current selection or any edited settings.
+    const owner=state.owner;
+    retention("view").then(result=>{
+      if(state.owner===owner&&!state.busy&&JSON.stringify(result.items)!==JSON.stringify(state.items)){
+        state.items=result.items;renderItems();
+      }
+    }).catch(()=>{});
+  }
+});
+let profileAttempt=null;
+async function loadProfiles(preferred=""){
+  const {profiles}=await api("profiles");
+  $("profile").replaceChildren(...profiles.map(profile=>new Option(profile.label,profile.id)));
+  if(!profiles.length){
+    $("profile").append(new Option("尚无档案",""));
+    $("profile-create").open=true;
+    state.owner="";state.items=[];renderItems();
+    notice("暂无本机档案，请先在上方展开「添加本机档案」创建。");
+    return;
+  }
+  const remembered=preferred||sessionStorage.getItem("careeragent-active-profile")||sessionStorage.getItem("careeragent-retention-profile")||sessionStorage.getItem("careeragent-free-profile");
+  state.owner=profiles.find(profile=>profile.id===remembered)?.id||profiles[0].id;
+  sessionStorage.setItem("careeragent-active-profile",state.owner);
+  sessionStorage.setItem("careeragent-retention-profile",state.owner);
+  $("profile").value=state.owner;
+  await read(true);
+}
+$("add-profile").addEventListener("click",()=>run(async()=>{
+  const label=$("profile-name").value.trim();
+  if(!label||!$("profile-consent").checked){notice("请填写档案名称并确认本机保存。",true);return;}
+  if(!profileAttempt||profileAttempt.label!==label)profileAttempt={label,id:crypto.randomUUID().replaceAll("-","")};
+  const created=await api("profiles",{label,storage_consent:true,operation_id:profileAttempt.id});
+  profileAttempt=null;
+  $("profile-name").value="";$("profile-consent").checked=false;$("profile-create").open=false;
+  await loadProfiles(created.id);notice("本机档案已创建。");
+  document.dispatchEvent(new Event("retention-refresh"));
+}));
+run(()=>loadProfiles());
+</script>
+</body>
+</html>

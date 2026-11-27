@@ -4,6 +4,7 @@ import hashlib
 import json
 from uuid import uuid4
 
+from career_agent.workbench.lifecycle import visible_table
 from career_agent.workbench.priority import RULE_VERSION, hong_kong_today, rank_jobs
 from career_agent.workbench.storage import StoreError, encode, now
 
@@ -128,7 +129,7 @@ class TrackingStore:
         with self.store.transaction() as db:
             return [{**doc, "state": self._state(db, profile_id, doc["id"])} for doc in documents if doc["kind"] == "jd"]
 
-    def set_job_state(self, request):
+    def set_job_state(self, request, *, db=None):
         def operation(db):
             doc = self.store._document(db, request.profile_id, request.document_id)
             if doc["kind"] != "jd":
@@ -145,7 +146,25 @@ class TrackingStore:
             db.execute("INSERT INTO job_events VALUES(?,?,?,?,?)", (uuid4().hex, request.profile_id, request.document_id,
                        encode({"before": previous, "after": after, "note": request.note}), now()))
             return {"saved": True, "changed": True, "revision": after["revision"]}
-        return self.store._write("set_job_state", request.model_dump(), operation)
+        return operation(db) if db is not None else self.store._write("set_job_state", request.model_dump(), operation)
+
+    @staticmethod
+    def create_chat_task(db, profile_id, task):
+        return TrackingStore._create_local_task(db,profile_id,task,"free_chat","create_chat_task")
+
+    @staticmethod
+    def create_study_task(db, profile_id, task):
+        return TrackingStore._create_local_task(db,profile_id,task,"study_plan","create_study_task")
+
+    @staticmethod
+    def _create_local_task(db, profile_id, task, origin, event):
+        action_id, timestamp = uuid4().hex, now()
+        body = {**task.model_dump(), "job_version_ids": [], "source_mode": "local",
+                "origin": origin, "status": "pending"}
+        db.execute("INSERT INTO workspace_actions(id,profile_id,body,created,updated) VALUES(?,?,?,?,?)",
+                   (action_id, profile_id, encode(body), timestamp, timestamp))
+        task_event(db, profile_id, action_id, event, None, body)
+        return action_id
 
     def job_history(self, request):
         with self.store.transaction() as db:
@@ -155,7 +174,8 @@ class TrackingStore:
 
     @staticmethod
     def _task(db, profile_id, action_id):
-        row = db.execute("SELECT * FROM workspace_actions WHERE id=? AND profile_id=?", (action_id, profile_id)).fetchone()
+        table = visible_table(db,"workspace_actions")
+        row = db.execute(f"SELECT * FROM {table} WHERE id=? AND profile_id=?", (action_id, profile_id)).fetchone()
         if row is None:
             raise StoreError("未找到当前档案的行动。", 404)
         return {**dict(row), "body": json.loads(row["body"])}
@@ -173,7 +193,8 @@ class TrackingStore:
         with self.store.transaction() as db:
             self.store._profile(db, profile_id)
             result = []
-            for row in db.execute("SELECT * FROM workspace_actions WHERE profile_id=? ORDER BY created,id", (profile_id,)):
+            table = visible_table(db,"workspace_actions")
+            for row in db.execute(f"SELECT * FROM {table} WHERE profile_id=? ORDER BY created,id", (profile_id,)):
                 body, links = json.loads(row["body"]), []
                 for version_id in body["job_version_ids"]:
                     version = db.execute("SELECT body,number FROM versions WHERE id=? AND profile_id=?", (version_id, profile_id)).fetchone()
@@ -276,14 +297,14 @@ class TrackingStore:
         task_event(db, profile_id, task["id"], kind, task["body"], body)
         return revision
 
-    def edit_task(self, request):
+    def edit_task(self, request, *, db=None):
         def operation(db):
             task = self._task(db, request.profile_id, request.action_id)
             if task["revision"] != request.revision or task["body"].get("status") == "merged":
                 raise StoreError("行动已改变或合并，请重新读取核对。", 409)
             revision = self._update_task(db, request.profile_id, task, {**task["body"], "title": request.title, "detail": request.detail, "status": request.status}, "edit")
             return {"saved": True, "action_id": request.action_id, "revision": revision}
-        return self.store._write("edit_task", request.model_dump(), operation)
+        return operation(db) if db is not None else self.store._write("edit_task", request.model_dump(), operation)
 
     def merge_tasks(self, request):
         def operation(db):

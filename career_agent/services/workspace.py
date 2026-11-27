@@ -21,13 +21,16 @@ class WorkspaceConfig:
     import_port: int
     private_port: int | None = None
     model_enabled: bool = False
+    workbench_enabled: bool = False
 
     def __post_init__(self):
         ports = [self.demo_port, self.import_port]
         if self.private_port is not None:
             ports.append(self.private_port)
         if (any(type(port) is not int or not 1 <= port <= 65535 for port in ports)
-                or len(set(ports)) != len(ports) or type(self.model_enabled) is not bool):
+                or len(set(ports)) != len(ports)
+                or type(self.model_enabled) is not bool
+                or type(self.workbench_enabled) is not bool):
             raise ValueError("页面启动配置无效。")
 
     def port(self, key):
@@ -38,14 +41,19 @@ class WorkspaceConfig:
         return None if port is None else f"http://127.0.0.1:{port}{ROUTES[key]}"
 
     def encode(self):
-        return json.dumps(asdict(self), separators=(",", ":"))
+        data = {"demo_port": self.demo_port, "import_port": self.import_port,
+                "private_port": self.private_port, "model_enabled": self.model_enabled}
+        if self.workbench_enabled:
+            data["workbench_enabled"] = True
+        return json.dumps(data, separators=(",", ":"))
 
     @classmethod
     def decode(cls, value):
         if not isinstance(value, str) or len(value) > 256:
             raise ValueError("页面启动配置无效。")
         data = json.loads(value)
-        if not isinstance(data, dict) or set(data) != {"demo_port", "import_port", "private_port", "model_enabled"}:
+        base_keys = {"demo_port", "import_port", "private_port", "model_enabled"}
+        if not isinstance(data, dict) or not base_keys <= set(data) or not set(data) <= (base_keys | {"workbench_enabled"}):
             raise ValueError("页面启动配置无效。")
         return cls(**data)
 
@@ -70,13 +78,18 @@ def render_navigation(content, config, current):
             links.append(f'<span aria-current="page">{label}（当前页）</span>')
         else:
             links.append(f'<a href="{escape(url, quote=True)}" rel="noreferrer">{label}</a>')
+    if config.workbench_enabled:
+        base = f"http://127.0.0.1:{config.import_port}"
+        links.append(f'<a href="{escape(base + "/workspace", quote=True)}" rel="noreferrer">求职工作台</a>')
+        links.append(f'<a href="{escape(base + "/workspace/chat", quote=True)}" rel="noreferrer">自由聊天</a>')
     nav = ('<nav class="workspace-nav" aria-label="功能导航">' + " ".join(links)
            + '<small>页面不自动共享资料；离开导入页可能丢失草稿。可在新标签页打开其他功能。</small></nav>')
-    style = ('<style>.workspace-nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;'
-             'padding:16px 24px;background:#123b4c;color:#e0eeee;font:15px/1.6 system-ui,sans-serif}'
-             '.workspace-nav a{color:#fff;text-decoration:underline;text-underline-offset:4px}'
-             '.workspace-nav [aria-disabled]{color:#b6c9cf}.workspace-nav small{width:100%;color:#d4e5e7}'
-             '.workspace-nav [aria-current]{font-weight:700}</style>')
+    style = ('<style>.workspace-nav{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;'
+             'padding:12px 24px;background:#171717;border-bottom:1px solid rgba(255,255,255,0.1);'
+             'color:#d4d4d4;font:14px/1.6 system-ui,sans-serif}'
+             '.workspace-nav a{color:#ececec;text-decoration:underline;text-underline-offset:4px}'
+             '.workspace-nav [aria-disabled]{color:#737373}.workspace-nav small{width:100%;color:#a3a3a3}'
+             '.workspace-nav [aria-current]{font-weight:650;color:#ffffff}</style>')
     # 所有模板都只有一个 body 起始标签；导航不含资料或客户端可控 URL。
     return content.replace("</head>", style + "</head>", 1).replace("<body>", "<body>" + nav, 1)
 
@@ -118,6 +131,23 @@ def install_workspace(app, config, current):
         except (OSError, UnicodeError):
             raise HTTPException(status_code=503, detail="功能首页暂不可用。") from None
         cards = []
+        if config.workbench_enabled:
+            base = f"http://127.0.0.1:{config.import_port}"
+            wb_links = " ".join(
+                f'<a href="{escape(base + path, quote=True)}" rel="noreferrer">{name}</a>'
+                for path, name in (
+                    ("/workspace", "进入求职工作台"),
+                    ("/workspace/chat", "自由聊天"),
+                    ("/workspace/study", "学习计划"),
+                    ("/workspace/retention", "提醒与回收站"),
+                )
+            )
+            cards.append(
+                '<section><p class="tag">本次启动已配置</p>'
+                '<h2>求职工作台与自由聊天</h2>'
+                '<p>本机 SQLite 保存简历与岗位版本、规则分析、自由聊天、联网研究、学习计划及提醒回收站。</p>'
+                f'<p>{wb_links}</p></section>'
+            )
         descriptions = {
             "demo": "五个固定模拟案例与独立历史资料视图，不使用当前上传草稿。",
             "import": "提取 PDF／TXT／DOCX → 校对文字 → 可选模型整理 → 校验 JSON → 确认后分析同一草稿。",

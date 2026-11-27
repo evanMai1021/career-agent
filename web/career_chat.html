@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerAgent · 自由聊天</title>
+<style>[hidden]{display:none!important}</style>
+</head>
+<body class="ca-chat">
+<header class="ca-header">
+  <div class="ca-bar">
+    <a class="ca-brand" href="/workspace"><span aria-hidden="true">C</span>CareerAgent</a>
+    <!-- workbench navigation -->
+    <div class="ca-status"><span id="mode">正在读取模型设置</span><button id="revoke" type="button" hidden>撤销后续发送同意</button></div>
+  </div>
+</header>
+<div class="layout" id="chat-layout">
+  <nav class="panel chat-sidebar" id="chat-sidebar" aria-label="会话">
+    <button class="primary" type="button" id="new">＋ 新建聊天</button>
+    <div class="profile-picker"><label for="profile">本机档案</label><select id="profile"></select></div>
+    <details id="profile-form"><summary>添加本机档案</summary>
+      <div class="stack"><label for="profile-name">档案名称</label><input id="profile-name" maxlength="80">
+      <label class="check"><input type="checkbox" id="profile-consent"> 同意将档案和聊天记录保存在这台电脑</label>
+      <button type="button" id="add-profile">创建档案</button></div>
+    </details>
+    <details class="history-section" id="history-section" open><summary>聊天历史</summary><div id="history" class="history stack"></div></details>
+  </nav>
+  <div class="pane-divider" id="pane-divider" role="separator" aria-orientation="vertical"
+       aria-label="调整会话栏宽度" aria-controls="chat-sidebar" tabindex="0"
+       title="拖动调整宽度，双击恢复默认。也可以用左右方向键。"></div>
+  <main class="panel chat-main">
+    <div class="chat-topbar">
+      <h1 id="title">自由聊天</h1>
+      <button type="button" class="ghost-btn" id="refresh">重新读取</button>
+    </div>
+    <div id="messages" class="messages" aria-label="聊天消息"></div>
+    <div class="ca-composer-wrap">
+      <div class="ca-composer">
+        <section class="composer-drawer stack" id="research-panel" hidden>
+          <h2>联网研究</h2>
+          <p class="muted">搜索关键词或读取指定的公开网页。先预览访问范围，再执行。</p>
+          <div class="row"><button type="button" id="web-search">联网搜索</button><button type="button" id="web-read">读取公开网页</button></div>
+        </section>
+        <section class="composer-drawer stack" id="attachments-panel" hidden>
+          <h2>聊天附件</h2>
+          <p class="muted">原件和校对稿会保存在本机。选中的页会在发送前另行预览。</p>
+          <p id="attachment-capabilities" class="muted"></p>
+          <input id="attachment-files" aria-label="选择附件" type="file" accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp" multiple>
+          <div class="row"><label class="check"><input type="checkbox" id="attachment-consent"> 同意在本聊天保留附件原件</label>
+            <button type="button" id="upload-attachment">保存到本聊天</button></div>
+          <details><summary>粘贴文字</summary>
+            <div class="stack">
+              <label for="attachment-paste">文字正文</label>
+              <textarea id="attachment-paste" rows="3" maxlength="20000"></textarea>
+              <button type="button" id="save-paste">保存粘贴文字</button>
+            </div>
+          </details>
+          <div id="attachment-list" class="stack context-list"></div>
+        </section>
+        <section class="composer-drawer stack" id="memories-panel" hidden>
+          <h2>长期记忆</h2>
+          <p class="muted">只使用你确认的目标和偏好。可以随时编辑、撤销，或取消本次使用。</p>
+          <div class="row"><label class="check"><input type="checkbox" id="use-memories" checked> 本次使用已确认记忆</label>
+            <button type="button" id="add-memory">新增记忆</button></div>
+          <div id="memory-list" class="stack context-list"></div>
+        </section>
+        <section class="composer-drawer stack local-tools" id="local-tools" hidden>
+          <h2>本机指令示例</h2>
+          <p class="muted">选一个示例填入输入框，按需修改，再点「执行本机指令」。</p>
+          <div class="row">
+            <button type="button" data-command="查看任务">查看任务</button>
+            <button type="button" data-command="查看岗位">查看岗位</button>
+            <button type="button" data-command="查找历史：字典">查找历史</button>
+            <button type="button" data-command="开始番茄钟">开始番茄钟</button>
+            <button type="button" data-command="暂停计时">暂停计时</button>
+            <button type="button" data-command="继续计时">继续计时</button>
+            <button type="button" data-command="结束计时">结束计时</button>
+            <button type="button" data-command="记录学习「起步 · 示例目标」：完成第一个练习。">记录学习进度</button>
+            <button type="button" data-command="创建任务：复习 Python；完成一道字典练习">创建任务</button>
+            <button type="button" data-command="将任务「复习 Python」改为「复习 Python 字典」">修改任务</button>
+            <button type="button" data-command="将「示例岗位」投递状态改为「已投递」">更新投递状态</button>
+            <button type="button" data-command="保存岗位：示例岗位&#10;负责维护 Python 应用与编写测试。">保存文字资料</button>
+          </div>
+        </section>
+        <textarea id="question" aria-label="你的消息" rows="2" maxlength="2000" placeholder="输入消息（Enter 发送，Shift+Enter 换行）或输入本机指令…"></textarea>
+        <div class="composer-bar">
+          <div class="composer-toggles">
+            <button type="button" class="ghost-btn" id="toggle-research" aria-expanded="false" aria-controls="research-panel"><span id="research-heading">联网</span></button>
+            <button type="button" class="ghost-btn" id="toggle-attachments" aria-expanded="false" aria-controls="attachments-panel"><span id="attachment-heading">附件（0）</span></button>
+            <button type="button" class="ghost-btn" id="toggle-memories" aria-expanded="false" aria-controls="memories-panel"><span id="memory-heading">记忆（0）</span></button>
+            <button type="button" class="ghost-btn" id="toggle-commands" aria-expanded="false" aria-controls="local-tools">指令示例</button>
+            <label class="check"><input type="checkbox" id="show-thinking"> 显示思路</label>
+          </div>
+          <div class="composer-actions">
+            <button type="button" id="run-local">执行本机指令</button>
+            <button type="button" id="stop" class="danger" disabled hidden>停止生成</button>
+            <button class="primary" type="button" id="send">发送</button>
+          </div>
+        </div>
+        <div class="composer-meta">
+          <div id="notice" class="notice" role="status"></div>
+          <small>Enter 发送 · Shift+Enter 换行 · 数据仅存本机，请勿输入未脱敏隐私</small>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<dialog id="consent" aria-labelledby="consent-title">
+  <h2 id="consent-title">使用阿里云百炼千问</h2>
+  <p>发送时会把当前消息、最多三轮同模式的普通聊天和已启用的长期记忆发给千问。历史回答每轮最多 2000 字。附件需逐次预览。</p>
+  <p>模型调用可能收费。失败或重连时不会自动重发。</p>
+  <div class="row"><button type="button" id="decline">取消</button><button type="button" class="primary" id="accept">同意并发送</button></div>
+</dialog>
+<dialog id="research-dialog" class="wide-dialog" aria-labelledby="research-title">
+  <h2 id="research-title">联网研究</h2>
+  <div class="stack">
+    <label id="research-input-row"><span id="research-input-label">关键词</span><input id="research-input" maxlength="2000"></label>
+    <div id="research-scope"></div>
+    <p id="research-notice" role="status"></p>
+    <div class="row">
+      <button type="button" id="research-close">取消</button>
+      <button type="button" id="research-preview">查看联网范围</button>
+      <button type="button" class="primary" id="research-confirm" hidden>确认联网</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="memory-dialog" class="wide-dialog" aria-labelledby="memory-title">
+  <h2 id="memory-title">长期记忆</h2>
+  <div class="stack">
+    <label id="memory-type-row">类型 <select id="memory-type"><option value="goal">目标</option><option value="preference">偏好</option></select></label>
+    <label id="memory-text-row">内容 <textarea id="memory-text" rows="3" maxlength="280"></textarea></label>
+    <div id="memory-review"></div>
+    <p class="muted">启用后，后续发送可带入这条记忆。撤销后，它不会进入新请求。</p>
+    <p id="memory-status" role="status"></p>
+    <div class="row"><button type="button" id="memory-close">关闭</button><button type="button" id="memory-preview">生成预览</button><button class="primary" type="button" id="memory-confirm" hidden>确认记忆变更</button></div>
+  </div>
+</dialog>
+<dialog id="page-dialog" class="wide-dialog" aria-labelledby="page-title">
+  <h2 id="page-title">附件校对</h2>
+  <div class="stack">
+    <img id="page-image" alt="附件页预览" class="attachment-image" hidden>
+    <label>本页校对稿 <textarea id="page-text" rows="7" maxlength="100000"></textarea></label>
+    <details><summary>查看本机初始提取文字</summary><pre id="page-extracted"></pre></details>
+    <p id="page-status" role="status"></p>
+    <div class="row"><button type="button" id="page-close">关闭</button><button class="primary" type="button" id="page-save">保存校对稿</button></div>
+  </div>
+</dialog>
+<dialog id="attachment-document-dialog" class="wide-dialog" aria-labelledby="attachment-document-title">
+  <h2 id="attachment-document-title">准备正式资料</h2>
+  <div class="stack">
+    <p id="attachment-document-pages"></p>
+    <label>资料类型 <select id="attachment-document-kind"><option value="resume">简历</option><option value="jd">岗位</option></select></label>
+    <label>资料标题 <input id="attachment-document-name" maxlength="200"></label>
+    <p id="attachment-document-status" role="status"></p>
+    <div class="row"><button type="button" id="attachment-document-close">关闭</button><button type="button" class="primary" id="attachment-document-preview">生成正式资料预览</button></div>
+  </div>
+</dialog>
+<dialog id="attachment-send-dialog" class="wide-dialog" aria-labelledby="attachment-send-title">
+  <h2 id="attachment-send-title">附件发送范围</h2>
+  <p id="attachment-send-mode"></p>
+  <div id="attachment-send-body" class="stack"></div>
+  <div class="row"><button type="button" id="attachment-send-close">取消</button><button class="primary" type="button" id="attachment-send-confirm">确认发送所选附件</button></div>
+</dialog>
+<dialog id="local-review" aria-labelledby="local-review-title">
+  <h2 id="local-review-title">操作预览</h2>
+  <div id="local-review-fields"></div>
+  <p class="muted">确认后会写入当前档案。</p>
+  <div class="row"><button type="button" id="local-close">返回聊天</button><button class="primary" type="button" id="local-confirm">确认执行</button></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const compactLayout = matchMedia("(max-width: 640px)");
+$("history-section").open = !compactLayout.matches;
+compactLayout.addEventListener("change",event => { $("history-section").open = !event.matches; });
+
+const layout = $("chat-layout"), divider = $("pane-divider"), sidebar = $("chat-sidebar");
+const widthPreference = "careeragent-free-chat-sidebar-width";
+let drag = null;
+function sidebarBounds() {
+  const style = getComputedStyle(layout);
+  const size = name => parseFloat(style.getPropertyValue(name));
+  const innerWidth = layout.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const min = size("--sidebar-min");
+  const max = Math.max(min, Math.min(size("--sidebar-max"), innerWidth - size("--chat-min") - size("--divider-width")));
+  return {min,max};
+}
+function describeWidth() {
+  if (compactLayout.matches) return;
+  const {min,max} = sidebarBounds(), width = Math.round(sidebar.getBoundingClientRect().width);
+  divider.setAttribute("aria-valuemin",String(min));
+  divider.setAttribute("aria-valuemax",String(Math.round(max)));
+  divider.setAttribute("aria-valuenow",String(width));
+  divider.setAttribute("aria-valuetext",width + " 像素");
+}
+function setWidth(requested, remember = false) {
+  const {min,max} = sidebarBounds();
+  const width = Math.max(min,Math.min(max,Math.round(requested)));
+  layout.style.setProperty("--sidebar-width",width + "px");
+  if (remember) localStorage.setItem(widthPreference,String(width));
+  describeWidth();
+}
+const savedWidth = Number(localStorage.getItem(widthPreference));
+if (savedWidth > 0) layout.style.setProperty("--sidebar-width",savedWidth + "px");
+new ResizeObserver(describeWidth).observe(layout);
+divider.addEventListener("pointerdown",event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  divider.focus({preventScroll:true});
+  divider.setPointerCapture(event.pointerId);
+  drag = {id:event.pointerId, start:event.clientX, width:sidebar.getBoundingClientRect().width, moved:false};
+  layout.dataset.resizing = "";
+  divider.dataset.dragging = "";
+});
+divider.addEventListener("pointermove",event => {
+  if (!drag || event.pointerId !== drag.id || compactLayout.matches) return;
+  if (event.clientX === drag.start && !drag.moved) return;
+  drag.moved = true;
+  setWidth(drag.width + event.clientX - drag.start);
+});
+divider.addEventListener("lostpointercapture",event => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (drag.moved && !compactLayout.matches) setWidth(sidebar.getBoundingClientRect().width,true);
+  drag = null;
+  delete layout.dataset.resizing;
+  delete divider.dataset.dragging;
+});
+function resetWidth() {
+  layout.style.removeProperty("--sidebar-width");
+  localStorage.removeItem(widthPreference);
+  describeWidth();
+}
+divider.addEventListener("dblclick",resetWidth);
+divider.addEventListener("keydown",event => {
+  const width = sidebar.getBoundingClientRect().width, {min,max} = sidebarBounds();
+  const next = {ArrowLeft:width-12,ArrowRight:width+12,Home:min,End:max};
+  if (event.key !== "Enter" && !Object.hasOwn(next,event.key)) return;
+  event.preventDefault();
+  if (event.key === "Enter") resetWidth();
+  else setWidth(next[event.key],true);
+});
+const consentKey = "careeragent-free-qwen-consent-v2";
+const state = {profile:"", chat:"", turns:[], operations:[], research:[], memories:[], attachments:[], selection:new Map(), selectedResearch:new Set(),
+  mode:"disabled", epoch:0, poll:null, researchPoll:null, pending:false, loading:false,
+  acknowledged:sessionStorage.getItem(consentKey) === "yes"};
+const active = turn => turn && ["queued","running"].includes(turn.status);
+const labels = {queued:"等待生成",running:"正在生成",completed:"已完成",cancelled:"已停止 · 保留已生成内容",failed:"生成失败 · 保留已生成内容",timeout:"模型超时 · 保留已生成内容",interrupted:"运行中断 · 保留已生成内容"};
+const operationId = () => crypto.randomUUID().replaceAll("-","");
+const attempt = {create:null, send:null, profile:null, local:null, memory:null, document:null, research:null};
+let review = null;
+let researchDraft = null;
+let activeMemory = null, activePage = null, documentFile = null, attachmentSend = null;
+let attachmentRetry = null;
+let pendingPaste = null;
+const uploadIds = new WeakMap();
+
+function node(tag,text,className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function notice(text,error=false) { $("notice").textContent = text; $("notice").dataset.error = String(error); }
+function snapshot() { return {profile_id:state.profile, conversation_id:state.chat}; }
+function isCurrent(epoch) { return state.epoch === epoch; }
+function resetPolling() { clearTimeout(state.poll); state.poll = null; }
+function researchActive(record) { return ["queued","running"].includes(record.status); }
+function controls() {
+  const running = active(state.turns.at(-1));
+  $("new").disabled = !state.profile || state.pending || state.loading;
+  $("send").disabled = !state.chat || state.mode === "disabled" || state.pending || state.loading || running;
+  $("run-local").disabled = !state.chat || state.pending || state.loading || running;
+  const researchBusy = !state.chat || state.pending || state.loading || state.research.some(researchActive);
+  $("web-search").disabled = researchBusy || state.mode==="disabled";
+  $("web-read").disabled = researchBusy;
+  for (const id of ["upload-attachment","attachment-files","save-paste","add-memory"]) {
+    $(id).disabled = !state.chat || state.pending || state.loading;
+  }
+  $("stop").disabled = !running || state.pending || state.loading;
+  $("stop").hidden = !running;
+  $("revoke").hidden = state.mode !== "qwen" || !state.acknowledged;
+}
+async function api(path, body) {
+  const options = {headers:{"x-careeragent-workspace":"local-workbench"}, cache:"no-store", signal:AbortSignal.timeout(8000)};
+  if (body) {
+    options.method = "POST";
+    options.headers["content-type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch("/workspace/api/" + path,options);
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(typeof result.detail === "string" ? result.detail : "请求未完成，请重新读取。");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+function free(path,body) { return api("free-chat/" + path,body); }
+function retainedId(kind, values) {
+  const signature = JSON.stringify(values);
+  if (attempt[kind]?.signature !== signature) attempt[kind] = {signature,id:operationId()};
+  return attempt[kind].id;
+}
+function localButton(label, action) {
+  const button = node("button",label);
+  button.type = "button";
+  button.addEventListener("click",action);
+  return button;
+}
+function pageKey(file,page) { return file.id+":"+page.page; }
+function selectionBody() {
+  const pages = [];
+  for (const file of state.attachments) for (const page of file.pages) {
+    const key = pageKey(file,page);
+    if (state.selection.has(key)) pages.push({...snapshot(),attachment_id:file.id,page:page.page,
+      revision:page.revision,image:state.selection.get(key)==="image"});
+  }
+  return pages;
+}
+function renderContext() {
+  const available = new Map();
+  for (const file of state.attachments) for (const page of file.pages) available.set(pageKey(file,page),page);
+  for (const [key,format] of state.selection) {
+    const page = available.get(key);
+    if (!page || !(format==="image" ? page.has_image : page.text_length)) state.selection.delete(key);
+  }
+  $("memory-heading").textContent = "记忆（"+state.memories.length+"）";
+  $("attachment-heading").textContent = "附件（"+state.attachments.length+"）"
+    +(state.selection.size ? " · 已选 "+state.selection.size : "");
+  $("memory-list").replaceChildren(...state.memories.map(memory=> {
+    const card = node("div",null,"context-card");
+    card.append(node("p",(memory.category==="goal" ? "目标 · " : "偏好 · ")+memory.text));
+    const actions = node("div",null,"row");
+    actions.append(localButton("编辑",()=>openMemory("edit",memory)),localButton("撤销",()=>openMemory("revoke",memory)));
+    if (memory.source_available && memory.source_chat_id!==state.chat) {
+      actions.append(localButton("查看来源聊天",()=>selectChat(memory.source_chat_id)));
+    } else if (!memory.source_available) card.append(node("small","来源聊天已清理"));
+    card.append(actions);
+    return card;
+  }));
+  $("attachment-list").replaceChildren(...state.attachments.map(file=> {
+    const card = node("div",null,"context-card");
+    card.append(node("strong",file.filename));
+    if (file.warnings.length) card.append(node("p",file.warnings.join(" "),"muted"));
+    for (const page of file.pages) {
+      const key = pageKey(file,page), row = node("div",null,"context-page");
+      const label = node("label"), check = node("input");
+      check.type = "checkbox"; check.checked = state.selection.has(key);
+      check.disabled = !page.has_image && !page.text_length;
+      label.append(check," "+page.location);
+      const select = node("select");
+      select.setAttribute("aria-label",file.filename+" "+page.location+" 内容类型");
+      if (page.text_length) select.append(new Option(page.edited ? "校对文字" : "提取文字","text"));
+      if (page.has_image) select.append(new Option("图像","image"));
+      if (state.selection.has(key)) select.value = state.selection.get(key);
+      select.hidden = select.options.length<2;
+      const update = () => {
+        if (check.checked) state.selection.set(key,select.value);
+        else state.selection.delete(key);
+        $("attachment-heading").textContent = "附件（"+state.attachments.length+"）"
+          +(state.selection.size ? " · 已选 "+state.selection.size : "");
+      };
+      select.addEventListener("change",update);
+      check.addEventListener("change",update);
+      row.append(label,select,node("small",page.edited?"已校对":page.has_image?"图像待核对":"本机提取"),
+        localButton("查看与校对",()=>openAttachmentPage(file,page)));
+      card.append(row);
+    }
+    card.append(localButton("预览保存正式资料",()=>openDocument(file)));
+    return card;
+  }));
+}
+async function contextAction(operation,errorTarget=null) {
+  if (state.pending || state.loading || !state.chat) return null;
+  const epoch = state.epoch;
+  state.pending = true; controls();
+  try {
+    const result = await operation(epoch);
+    return isCurrent(epoch) ? result : null;
+  } catch(error) {
+    if (isCurrent(epoch)) {
+      if (errorTarget) $(errorTarget).textContent = error.message;
+      else notice(error.message,true);
+    }
+    return null;
+  } finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+}
+function openMemory(change,memory=null) {
+  if (state.pending || state.loading) return;
+  activeMemory = {change,memory,preview:null};
+  $("memory-title").textContent = {add:"新增长期记忆",edit:"编辑长期记忆",revoke:"撤销长期记忆"}[change];
+  $("memory-type-row").hidden = $("memory-text-row").hidden = change==="revoke";
+  $("memory-type").value = memory?.category || "goal";
+  $("memory-text").value = memory?.text || "";
+  $("memory-review").replaceChildren();
+  $("memory-status").textContent = change==="revoke" ? "将撤销："+memory.text : "";
+  $("memory-confirm").hidden = true;
+  $("memory-preview").hidden = false;
+  $("memory-dialog").showModal();
+}
+$("add-memory").addEventListener("click",()=>openMemory("add"));
+$("memory-close").addEventListener("click",()=> $("memory-dialog").close());
+$("memory-preview").addEventListener("click",async ()=>{
+  const target = activeMemory, body = {...snapshot(),change:target.change};
+  if (target.memory) Object.assign(body,{memory_id:target.memory.id,revision:target.memory.revision});
+  if (target.change!=="revoke") Object.assign(body,{category:$("memory-type").value,text:$("memory-text").value.trim()});
+  const result = await contextAction(()=>free("memory-preview",{...body,operation_id:retainedId("memory",body)}),"memory-status");
+  if (!result || activeMemory!==target || !$("memory-dialog").open) return;
+  attempt.memory = null; target.preview = result.preview_id;
+  const items = [];
+  if (result.before) items.push({label:"现有",value:result.before.text});
+  if (result.after) items.push({label:"确认后",value:(result.after.category==="goal"?"目标 · ":"偏好 · ")+result.after.text});
+  else items.push({label:"确认后",value:"该条目将从当前记忆列表移除。"});
+  $("memory-review").replaceChildren(displayFields({items}));
+  $("memory-type-row").hidden = $("memory-text-row").hidden = true;
+  $("memory-status").textContent = "";
+  $("memory-confirm").hidden = false;
+  $("memory-preview").hidden = true;
+});
+$("memory-confirm").addEventListener("click",async ()=>{
+  const result = await contextAction(async epoch=>{
+    const receipt = await free("memory-confirm",{...snapshot(),preview_id:activeMemory.preview,confirmed:true});
+    if (isCurrent(epoch)) await readChat(epoch);
+    return receipt;
+  },"memory-status");
+  if (result) { $("memory-dialog").close(); notice("长期记忆变更已保存。"); }
+});
+async function uploadAttachments(files) {
+  if (!files.length || files.length>5 || !$("attachment-consent").checked) {
+    notice("请选择 1 至 5 个附件，并确认在本机保留原件。",true); return;
+  }
+  const target = snapshot();
+  const result = await contextAction(async epoch=>{
+    const errors = [];
+    for (const [index,file] of files.entries()) {
+      if (!isCurrent(epoch)) return null;
+      notice("正在保存附件 "+(index+1)+"/"+files.length+"："+file.name);
+      try {
+        if (!file.size || file.size>10*1024*1024) throw new Error("附件须在 10 MiB 以内。");
+        if (!uploadIds.has(file)) uploadIds.set(file,operationId());
+        const response = await fetch("/workspace/api/free-chat/attachment",{
+          method:"POST",body:file,signal:AbortSignal.timeout(48000),headers:{
+            "content-type":"application/octet-stream","x-careeragent-workspace":"local-workbench",
+            "x-profile-id":target.profile_id,"x-conversation-id":target.conversation_id,
+            "x-attachment-name":encodeURIComponent(file.name),"x-operation-id":uploadIds.get(file),"x-attachment-consent":"true"
+          }
+        });
+        if (!response.ok) {
+          const result = await response.json();
+          throw new Error(result.detail || "附件未保存。");
+        }
+      } catch(error) { errors.push(file.name+"："+error.message); }
+    }
+    if (isCurrent(epoch)) await readChat(epoch);
+    return {errors,saved:files.length-errors.length};
+  });
+  if (!result) return false;
+  notice("已保存 "+result.saved+"/"+files.length+" 个附件。 "+result.errors.join(" "),Boolean(result.errors.length));
+  return !result.errors.length;
+}
+$("upload-attachment").addEventListener("click",async ()=>{
+  if (await uploadAttachments(Array.from($("attachment-files").files))) $("attachment-files").value = "";
+});
+$("save-paste").addEventListener("click",async ()=>{
+  const text = $("attachment-paste").value.trim();
+  if (!text) { notice("请先粘贴要保存的文字。",true);return; }
+  if (!pendingPaste || pendingPaste.text!==text) pendingPaste = {text,file:new File([text],"粘贴文字.txt",{type:"text/plain"})};
+  if (await uploadAttachments([pendingPaste.file])) {
+    $("attachment-paste").value = "";
+    pendingPaste = null;
+  }
+});
+async function openAttachmentPage(file,page) {
+  const scope = {...snapshot(),attachment_id:file.id,page:page.page};
+  const result = await contextAction(()=>free("attachment-page",scope));
+  if (!result) return;
+  activePage = {...scope,revision:result.revision};
+  $("page-title").textContent = result.filename+" · "+result.location;
+  $("page-text").value = result.text;
+  $("page-extracted").textContent = result.extracted_text || "本机没有提取到文字。可对照图像或模型结果填写校对稿。";
+  $("page-image").hidden = !result.image;
+  if (result.image) $("page-image").src = result.image;
+  else $("page-image").removeAttribute("src");
+  $("page-status").textContent = "";
+  $("page-dialog").showModal();
+}
+$("page-close").addEventListener("click",()=> $("page-dialog").close());
+$("page-save").addEventListener("click",async ()=>{
+  const result = await contextAction(async epoch=>{
+    const value = await free("attachment-edit",{...activePage,text:$("page-text").value});
+    if (isCurrent(epoch)) await readChat(epoch);
+    return value;
+  },"page-status");
+  if (result) { $("page-dialog").close(); notice("本页校对稿已保存。"); }
+});
+function openDocument(file) {
+  if (state.pending || state.loading) return;
+  const chosen = selectionBody().filter(page=>page.attachment_id===file.id);
+  const pages = chosen.length ? chosen.map(selected=>file.pages.find(page=>page.page===selected.page)) : file.pages;
+  if (!pages.every(page=>page.text_length)) { notice("请先给要保存的每一页补充校对稿，或只勾选已有文字的页。",true);return; }
+  documentFile = {file,pages};
+  $("attachment-document-pages").textContent = file.filename+" · "+pages.map(page=>page.location).join("、");
+  $("attachment-document-name").value = file.filename.replace(/\.[^.]+$/,"");
+  $("attachment-document-status").textContent = "";
+  $("attachment-document-dialog").showModal();
+}
+$("attachment-document-close").addEventListener("click",()=> $("attachment-document-dialog").close());
+$("attachment-document-preview").addEventListener("click",async ()=>{
+  const {file,pages} = documentFile, scope = snapshot();
+  const body = {...scope,kind:$("attachment-document-kind").value,title:$("attachment-document-name").value.trim(),
+    selections:pages.map(page=>({...scope,attachment_id:file.id,page:page.page,revision:page.revision,image:false}))};
+  const result = await contextAction(async epoch=>{
+    const preview = await free("attachment-document",{...body,operation_id:retainedId("document",body)});
+    if (isCurrent(epoch)) await readChat(epoch);
+    return preview;
+  },"attachment-document-status");
+  if (!result) return;
+  attempt.document = null;
+  $("attachment-document-dialog").close();
+  const saved = state.operations.find(operation=>operation.id===result.id);
+  if (saved) openReview(saved);
+});
+async function previewAttachmentSend() {
+  const target = snapshot();
+  const request = {...target,question:$("question").value.trim(),use_memories:$("use-memories").checked,selections:selectionBody()};
+  const signature = JSON.stringify(request);
+  if (attachmentRetry && attachmentRetry.signature !== signature) {
+    notice("上次附件发送结果未确认。请先重新读取聊天，再选择新的发送范围。",true); return;
+  }
+  const result = await contextAction(async ()=>{
+    if (attachmentRetry) return attachmentRetry;
+    const preview = await free("attachment-preview",request);
+    const cards = [];
+    for (const page of preview.pages) {
+      const card = node("div",null,"context-card");
+      card.append(node("strong",page.filename+" · "+page.label));
+      if (page.image) {
+        const data = await free("attachment-page",{...target,attachment_id:page.attachment_id,page:page.page});
+        if (data.revision!==page.revision) throw new Error("附件页已修改，请重新预览。");
+        const image = node("img",null,"attachment-image");
+        image.alt = "预览发送的图像"; image.src = data.image;
+        card.append(image);
+      } else card.append(node("pre",page.text));
+      cards.push(card);
+    }
+    const details = node("details");
+    details.append(node("summary","查看本次问题、最近对话与记忆"));
+    for (const message of preview.messages) details.append(node("pre",message.content));
+    return {...preview,signature,cards,details};
+  });
+  if (!result) return;
+  attachmentSend = result;
+  $("attachment-send-mode").textContent = result.mode==="qwen" ?
+    "选中的文字或图像将发给阿里云百炼千问，可能产生费用。请检查并遮盖个人信息。" :
+    "本机替身将接收以下内容。此次演示不会外发，也不执行真实识别。";
+  $("attachment-send-body").replaceChildren(...result.cards,result.details);
+  $("attachment-send-dialog").showModal();
+}
+$("attachment-send-close").addEventListener("click",()=> $("attachment-send-dialog").close());
+$("attachment-send-confirm").addEventListener("click",()=>{
+  const preview = attachmentSend;
+  $("attachment-send-dialog").close();
+  if (!preview) return;
+  if (preview.mode==="qwen") {
+    state.acknowledged = true;
+    sessionStorage.setItem(consentKey,"yes");
+  }
+  send(preview);
+});
+function displayFields(data, links=false) {
+  const list = node("dl",null,"operation-fields");
+  for (const entry of data.items) {
+    const term = node("dt",entry.label), description = node("dd",entry.value);
+    if (links && entry.conversation_id) {
+      const button = node("button","打开这条聊天");
+      button.type = "button";
+      button.addEventListener("click",()=>selectChat(entry.conversation_id));
+      description.append(button);
+    }
+    list.append(term,description);
+  }
+  return list;
+}
+function appendFormattedText(target, text) {
+  for (const token of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g)) {
+    if (!token) continue;
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      target.append(node("code", token.slice(1, -1)));
+    } else if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      target.append(node("strong", token.slice(2, -2)));
+    } else {
+      target.append(document.createTextNode(token));
+    }
+  }
+}
+function renderAnswer(value) {
+  const container=node("div",null,"answer-text");
+  const lines=value.split("\n");
+  const columns=line=>line.trim().replace(/^\||\|$/g,"").split("|").map(cell=>cell.trim());
+  const listType=line=>/^\s*[-*+]\s+/.test(line)?"ul":/^\s*\d+\.\s+/.test(line)?"ol":null;
+  for(let i=0;i<lines.length;){
+    const line=lines[i++];
+    if(!line.trim())continue;
+    if(line.trim().startsWith(String.fromCharCode(96).repeat(3))){
+      const code=[];
+      while(i<lines.length&&!lines[i].trim().startsWith(String.fromCharCode(96).repeat(3)))code.push(lines[i++]);
+      if(i<lines.length)i++;
+      const block=node("pre");block.append(node("code",code.join("\n")));container.append(block);continue;
+    }
+    const type=listType(line);
+    if(type){
+      const list=node(type);
+      const add=entry=>{const item=node("li");appendFormattedText(item,entry.replace(/^\s*(?:[-*+]|\d+\.)\s+/,""));list.append(item);};
+      add(line);
+      while(i<lines.length&&listType(lines[i])===type)add(lines[i++]);
+      container.append(list);continue;
+    }
+    if(line.includes("|")&&i<lines.length&&lines[i].includes("|")&&columns(lines[i]).every(cell=>/^:?-{3,}:?$/.test(cell))){
+      const header=columns(line);
+      if(header.length===columns(lines[i]).length){
+        i++;
+        const wrap=node("div",null,"answer-table"),table=node("table");
+        const heading=table.createTHead().insertRow();
+        for(const text of header){const th=node("th",text);th.scope="col";heading.append(th);}
+        const body=table.createTBody();
+        while(i<lines.length&&lines[i].includes("|")&&columns(lines[i]).length===header.length){
+          const row=body.insertRow();for(const text of columns(lines[i++]))appendFormattedText(row.insertCell(),text);
+        }
+        wrap.append(table);container.append(wrap);continue;
+      }
+    }
+    const heading=line.match(/^#{1,6}\s+(.+)$/);
+    if(heading)container.append(node("h3",heading[1]));
+    else{const p=node("p",null,"body");appendFormattedText(p,line);container.append(p);}
+  }
+  return container;
+}
+function openResearch(kind,value="") {
+  if (state.pending || state.loading || state.research.some(researchActive)) return;
+  researchDraft = {kind,preview:null};
+  $("research-title").textContent = kind==="search" ? "联网搜索" : "读取公开网页";
+  $("research-input-label").textContent = kind==="search" ? "搜索关键词" : "公开网页链接";
+  $("research-input").value = value;
+  $("research-input").maxLength = kind==="search" ? 200 : 2000;
+  $("research-input-row").hidden = false;
+  $("research-preview").hidden = false;
+  $("research-confirm").hidden = true;
+  $("research-scope").replaceChildren();
+  $("research-notice").textContent = "";
+  $("research-dialog").showModal();
+}
+$("web-search").addEventListener("click",()=>openResearch("search"));
+$("web-read").addEventListener("click",()=>openResearch("page"));
+$("research-close").addEventListener("click",()=> $("research-dialog").close());
+$("research-preview").addEventListener("click",async ()=>{
+  const draft = researchDraft;
+  const body = {...snapshot(),kind:draft.kind,request:$("research-input").value.trim()};
+  if (!body.request) { $("research-notice").textContent="请输入关键词或公开网页链接。";return; }
+  const preview = await contextAction(()=>free("research-preview",{...body,operation_id:retainedId("research",body)}),"research-notice");
+  if (!preview || researchDraft!==draft || !$("research-dialog").open) return;
+  attempt.research = null;
+  draft.preview = preview;
+  const scope = preview.kind==="page" ? "本机将请求该公开站点。仅访问此链接及其公开跳转地址。" :
+    preview.mode==="fixture" ? "本机替身演示，显示示例来源，无外发。" :
+    "只向阿里云百炼发送下方关键词。搜索模型为 "+preview.model+"，可能产生搜索与模型费用。";
+  $("research-scope").replaceChildren(node("p",scope),node("p",preview.request,"body"));
+  $("research-input-row").hidden = true;
+  $("research-preview").hidden = true;
+  $("research-confirm").hidden = false;
+  $("research-notice").textContent = "";
+});
+$("research-confirm").addEventListener("click",async ()=>{
+  const preview = researchDraft?.preview;
+  if (!preview) return;
+  const result = await contextAction(async epoch=>{
+    const receipt = await free("research-confirm",{...snapshot(),preview_id:preview.preview_id,confirmed:true});
+    if (isCurrent(epoch)) await readChat(epoch);
+    return receipt;
+  },"research-notice");
+  if (result && $("research-dialog").open) $("research-dialog").close();
+});
+function renderResearch(record) {
+  const row = node("article",null,"turn");
+  const request = node("div",null,"user");
+  request.append(node("strong",record.kind==="page" ? "你 · 读取网页" : "你 · 联网搜索"),node("p",record.request,"body"));
+  const card = node("div",null,"answer");
+  const label = record.mode==="fixture" ? "搜索替身 · 示例结果" : record.kind==="search" ? "千问搜索 · 模型说明" : "网页读取 · 实际读取片段";
+  card.append(node("strong",label));
+  if (researchActive(record)) card.append(node("small",record.status==="queued" ? "等待联网" : "正在联网"));
+  else if (record.status==="interrupted") card.append(node("small","联网操作已中断，未自动重试。"));
+  const sources = record.result?.sources || [];
+  if (record.result) {
+    const summary = node("p",null,"body");
+    const lookup = new Map(sources.map(source=>[String(source.index),source]));
+    for (const part of (record.result.summary || "查看下方来源。").split(/(\[\d{1,6}\])/)) {
+      const source = lookup.get(part.slice(1,-1));
+      if (part.startsWith("[") && source) {
+        const jump = localButton(part,()=>document.getElementById("source-"+record.id+"-"+source.index)?.focus());
+        jump.className = "citation";
+        jump.setAttribute("aria-label","查看来源 "+source.index);
+        summary.append(jump);
+      } else summary.append(part);
+    }
+    card.append(summary);
+  }
+  for (const source of sources) {
+    const section = node("section",null,"research-source");
+    section.id = "source-"+record.id+"-"+source.index;
+    section.tabIndex = -1;
+    const link = node("a","["+source.index+"] "+source.title);
+    link.href = source.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    section.append(link,node("p",source.url,"muted"));
+    section.append(node("small",(source.kind==="page" ? "读取时间" : record.mode==="fixture" ? "演示时间" : "检索时间")+" · "+new Date(source.retrieved_at).toLocaleString()));
+    if (source.excerpt) section.append(node("p",source.excerpt,"body"));
+    else section.append(node("p","搜索服务仅返回来源链接。","muted"));
+    if (source.kind!=="page") section.append(localButton("预览读取此公开链接",()=>openResearch("page",source.url)));
+    card.append(section);
+  }
+  if (record.status === "completed" && sources.length) {
+    const picked = state.selectedResearch.has(record.id);
+    card.append(localButton(picked ? "已选带入（点击取消）" : "下次提问带入此资料", () => {
+      if (state.selectedResearch.has(record.id)) state.selectedResearch.delete(record.id);
+      else if (state.selectedResearch.size >= 5) { notice("每次最多带入 5 条联网资料。", true); return; }
+      else state.selectedResearch.add(record.id);
+      render();
+    }));
+  }
+  row.append(request,card);
+  return row;
+}
+function renderOperation(operation) {
+  const row = node("article",null,"turn");
+  const user = node("div",null,"user");
+  user.append(node("strong","你 · 本机指令"),node("p",operation.command,"body"));
+  const result = node("div",null,"answer");
+  result.append(node("strong",operation.display.message),displayFields(operation.display,true));
+  if (operation.receipt?.message) result.append(node("p",operation.receipt.message));
+  if (operation.status === "preview") {
+    const actions = node("div",null,"row"), confirm = node("button","查看预览"), cancel = node("button","取消预览");
+    confirm.type = cancel.type = "button";
+    confirm.addEventListener("click",()=>openReview(operation));
+    cancel.addEventListener("click",()=>resolveOperation(operation.id,false));
+    actions.append(confirm,cancel); result.append(actions);
+  } else if (operation.status !== "executed") {
+    result.append(node("small",{confirmed:"已确认", cancelled:"已取消",expired:"预览已过期"}[operation.status]));
+  }
+  row.append(user,result);
+  return row;
+}
+function openReview(operation) {
+  if (state.pending || state.loading) return;
+  review = operation.id;
+  $("local-review-title").textContent = operation.display.message;
+  $("local-review-fields").replaceChildren(displayFields(operation.display));
+  $("local-review").showModal();
+}
+async function resolveOperation(id, confirmed) {
+  if (state.pending || state.loading) return;
+  const epoch = state.epoch, target = snapshot();
+  state.pending = true; controls();
+  try {
+    const result = await free(confirmed ? "local-confirm" : "local-cancel",{
+      ...target,preview_id:id,...(confirmed ? {confirmed:true} : {})
+    });
+    if (!isCurrent(epoch)) return;
+    const index = state.operations.findIndex(operation=>operation.id===id);
+    if (index !== -1) state.operations[index] = result;
+    notice(result.receipt?.message || (result.status === "cancelled" ? "已取消预览。" : ""));
+    render();
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+}
+function render() {
+  const panel = $("messages");
+  const nearBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 75;
+  $("research-heading").textContent = state.selectedResearch.size ? "联网 · 已选 " + state.selectedResearch.size : "联网";
+  panel.replaceChildren();
+  if (!state.turns.length && !state.operations.length && !state.research.length) panel.append(node("p",state.chat ? "可以发第一条消息了。" :
+    state.profile ? "新建聊天，或从历史中选一个会话。" : "先选择或添加本机档案。","muted"));
+  const timeline = [...state.turns.map(turn=>({turn})),...state.operations.map(operation=>({operation})),...state.research.map(research=>({research}))]
+    .sort((a,b)=>(a.turn || a.operation || a.research).created.localeCompare((b.turn || b.operation || b.research).created));
+  for (const {turn,operation,research} of timeline) {
+    if (research) { panel.append(renderResearch(research)); continue; }
+    if (operation) { panel.append(renderOperation(operation)); continue; }
+    const row = node("article",null,"turn");
+    const user = node("div",null,"user");
+    user.append(node("strong","你"),node("p",turn.question,"body"));
+    if (turn.memory_count) user.append(node("div","本次带入 "+turn.memory_count+" 条已确认记忆", "muted"));
+    if (turn.research_refs?.length) user.append(node("div","本次带入 "+turn.research_refs.length+" 条联网资料","muted"));
+    for (const file of turn.attachments || []) user.append(node("div",file.filename+" · "+file.label+(file.image?"（图像）":"（文字）"),"muted"));
+    const answer = node("div",null,"answer");
+    answer.append(node("strong",turn.mode === "fixture" ? "CareerAgent · 本机替身" : "CareerAgent · 千问"),
+      turn.status==="completed" ? renderAnswer(turn.answer) : node("p",turn.answer || (active(turn) ? "等待第一段内容…" : ""), "body"),
+      node("small",labels[turn.status] || "状态未知"));
+    if (!active(turn) || turn.reasoning) {
+      const trace = node("details",null,"turn-process");
+      if (active(turn) && turn.reasoning) trace.open = true;
+      trace.append(node("summary","处理过程"),
+        node("p",(active(turn) ? "正在生成" : "已保存消息")+" · "+(labels[turn.status]||"状态未知")),
+        node("p","已确认记忆 "+(turn.memory_count||0)+" 条，所选附件 "+(turn.attachments?.length||0)+" 页，联网资料 "+(turn.research_refs?.length||0)+" 条。"));
+      for (const ref of turn.research_refs || []) trace.append(node("small","参考资料："+ref.title));
+      if (turn.reasoning) {
+        trace.append(node("p","模型思路说明（仅供参考，不等于程序实际执行记录）："), node("pre",turn.reasoning,"body"));
+      }
+      answer.append(trace);
+    }
+    if (turn.usage) answer.append(node("p","用量：输入 " + (turn.usage.input_tokens ?? "未知") + "，输出 " + (turn.usage.output_tokens ?? "未知"),"muted"));
+    row.append(user,answer); panel.append(row);
+  }
+  if (nearBottom) panel.scrollTop = panel.scrollHeight;
+  controls();
+}
+async function readHistory(epoch) {
+  const {conversations} = await free("list",{profile_id:state.profile});
+  if (!isCurrent(epoch)) return [];
+  $("history").replaceChildren(...conversations.map(item => {
+    const button = node("button",item.title);
+    button.type = "button";
+    button.title = item.title;
+    if (item.id === state.chat) button.setAttribute("aria-current","true");
+    button.addEventListener("click",()=> {
+      if (compactLayout.matches) {
+        $("history-section").open = false;
+        $("history-section").querySelector("summary").focus();
+      }
+      selectChat(item.id);
+    });
+    return button;
+  }));
+  return conversations;
+}
+function remember() {
+  sessionStorage.setItem("careeragent-active-profile",state.profile);
+  sessionStorage.setItem("careeragent-free-profile",state.profile);
+  sessionStorage.setItem("careeragent-free-chat",state.chat);
+}
+function schedule(epoch) {
+  resetPolling();
+  if (isCurrent(epoch) && active(state.turns.at(-1))) state.poll = setTimeout(()=> poll(epoch),300);
+}
+async function poll(epoch) {
+  if (!isCurrent(epoch)) return;
+  const turn = state.turns.at(-1);
+  if (!active(turn)) return;
+  try {
+    const result = await free("events",{...snapshot(),run_id:turn.id,after:turn.cursor});
+    if (!isCurrent(epoch) || state.turns.at(-1) !== turn) return;
+    for (const event of result.events) {
+      if (event.kind === "reasoning") turn.reasoning = (turn.reasoning || "") + event.content;
+      else turn.answer += event.content;
+      turn.cursor = event.seq;
+    }
+    turn.status = result.status;
+    turn.usage = result.usage;
+    if ($("notice").dataset.reconnect === "true") {
+      delete $("notice").dataset.reconnect;
+      notice("已重新连接，继续显示本机记录。");
+    }
+    render();
+    schedule(epoch);
+  } catch {
+    if (!isCurrent(epoch)) return;
+    $("notice").dataset.reconnect = "true";
+    notice("暂时无法读取生成进度，正在重连。",true);
+    state.poll = setTimeout(()=> poll(epoch),1200);
+  }
+}
+async function readChat(epoch) {
+  const result = await free("view",snapshot());
+  if (!isCurrent(epoch)) return;
+  state.turns = result.turns;
+  state.operations = result.operations || [];
+  state.research = result.research || [];
+  state.memories = result.memories || [];
+  state.attachments = result.attachments || [];
+  const validResearch = new Set(state.research.filter(r => r.status === "completed").map(r => r.id));
+  for (const rid of [...state.selectedResearch]) if (!validResearch.has(rid)) state.selectedResearch.delete(rid);
+  $("title").textContent = result.conversation.title === "新聊天" ? "自由聊天" : result.conversation.title;
+  render(); renderContext(); schedule(epoch); scheduleResearch(epoch);
+}
+function scheduleResearch(epoch) {
+  clearTimeout(state.researchPoll);
+  if (!isCurrent(epoch)) return;
+  const record = state.research.find(researchActive);
+  if (!record) return;
+  state.researchPoll = setTimeout(async ()=>{
+    if (!isCurrent(epoch)) return;
+    try {
+      const latest = await free("research-status",{...snapshot(),preview_id:record.id});
+      if (!isCurrent(epoch)) return;
+      const index = state.research.indexOf(record);
+      if (index!==-1) { state.research[index]=latest;render(); }
+    } catch {
+      if (isCurrent(epoch)) notice("暂时无法读取联网进度，正在重连。",true);
+    }
+    if (isCurrent(epoch)) scheduleResearch(epoch);
+  },850);
+}
+function navigate(profile,chat="") {
+  resetPolling();
+  clearTimeout(state.researchPoll);
+  state.epoch++;
+  state.profile = profile; state.chat = chat; state.turns = []; state.operations = []; state.research = []; state.pending = false; state.loading = true;
+  state.memories = []; state.attachments = []; state.selection.clear(); state.selectedResearch.clear();
+  attachmentRetry = null;
+  pendingPaste = null; $("attachment-paste").value = "";
+  $("attachment-files").value = ""; $("attachment-consent").checked = false;
+  $("use-memories").checked = true;
+  delete $("notice").dataset.reconnect;
+  $("question").value = ""; $("title").textContent = "自由聊天";
+  remember(); notice(""); render(); renderContext();
+  return state.epoch;
+}
+async function selectChat(chat) {
+  const epoch = navigate(state.profile,chat);
+  try {
+    await readChat(epoch);
+    if (isCurrent(epoch)) await readHistory(epoch);
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.loading = false; controls(); } }
+}
+async function selectProfile(profile, remembered="") {
+  const epoch = navigate(profile);
+  $("history").replaceChildren();
+  try {
+    if (!profile) return;
+    const items = await readHistory(epoch);
+    if (isCurrent(epoch) && items.length) await selectChat(items.some(item=>item.id===remembered) ? remembered : items[0].id);
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.loading = false; controls(); } }
+}
+async function loadProfiles(preferred="") {
+  const {profiles} = await api("profiles");
+  $("profile").replaceChildren(...profiles.map(item=>new Option(item.label,item.id)));
+  if (!profiles.length) {
+    $("profile").append(new Option("尚无档案",""));
+    $("profile-form").open = true;
+  }
+  const profile = profiles.some(item=>item.id===preferred) ? preferred : profiles[0]?.id || "";
+  const remembered = profile === sessionStorage.getItem("careeragent-free-profile") ? sessionStorage.getItem("careeragent-free-chat") : "";
+  $("profile").value = profile;
+  await selectProfile(profile,remembered);
+}
+$("profile").addEventListener("change",()=> selectProfile($("profile").value));
+$("add-profile").addEventListener("click",async () => {
+  const label = $("profile-name").value.trim();
+  if (!label || !$("profile-consent").checked) { notice("请填写档案名称并确认本机保存。",true); return; }
+  $("add-profile").disabled = true;
+  try {
+    const {id} = await api("profiles",{label,storage_consent:true,operation_id:retainedId("profile",label)});
+    attempt.profile = null;
+    $("profile-form").open = false;
+    $("profile-name").value = ""; $("profile-consent").checked = false;
+    await loadProfiles(id);
+  } catch (error) { notice(error.message,true); }
+  finally { $("add-profile").disabled = false; }
+});
+$("new").addEventListener("click",async () => {
+  const epoch = state.epoch, profile = state.profile;
+  state.pending = true; controls();
+  try {
+    const {id} = await free("new",{profile_id:profile,operation_id:retainedId("create",profile)});
+    attempt.create = null;
+    if (isCurrent(epoch)) { await selectChat(id); if (state.chat === id) $("question").focus(); }
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+});
+async function send(preview = null) {
+  const epoch = state.epoch, question = $("question").value.trim(), target = snapshot();
+  if (!question || $("send").disabled) return;
+  state.pending = true; controls();
+  const body = {...target,question,model_acknowledged:state.acknowledged,use_memories:$("use-memories").checked,show_thinking:$("show-thinking").checked};
+  if (preview) body.attachment_preview_id = preview.preview_id;
+  if (state.selectedResearch.size) body.research_ids = [...state.selectedResearch];
+  let accepted = false;
+  try {
+    await free("send",{...body,operation_id:retainedId("send",body)});
+    accepted = true;
+    attempt.send = null;
+    if (!isCurrent(epoch)) return;
+    attachmentRetry = null;
+    $("question").value = ""; notice("");
+    if (preview) state.selection.clear();
+    state.selectedResearch.clear();
+    await readChat(epoch);
+    if (isCurrent(epoch)) await readHistory(epoch);
+  } catch (error) {
+    if (isCurrent(epoch)) {
+      attachmentRetry = preview && !accepted && !error.status ? preview : null;
+      notice(attachmentRetry ? "附件发送结果未确认。再次点发送可用同一操作编号重试，或先重新读取。" :
+        accepted ? "请求已受理。请重新读取聊天查看进度。" : error.message,true);
+    }
+  }
+  finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+}
+$("send").addEventListener("click",()=>{
+  if (!$("question").value.trim()) { notice("请先输入消息。",true); return; }
+  if (state.selection.size || attachmentRetry) { previewAttachmentSend(); return; }
+  if (state.mode === "qwen" && !state.acknowledged) { $("consent").showModal(); return; }
+  send();
+});
+const drawerPairs = [
+  ["toggle-research", "research-panel"],
+  ["toggle-attachments", "attachments-panel"],
+  ["toggle-memories", "memories-panel"],
+  ["toggle-commands", "local-tools"],
+];
+function toggleDrawer(activeToggleId) {
+  for (const [toggleId, panelId] of drawerPairs) {
+    const toggle = $(toggleId), panel = $(panelId);
+    const shouldOpen = toggleId === activeToggleId ? panel.hidden : false;
+    panel.hidden = !shouldOpen;
+    toggle.setAttribute("aria-expanded", String(shouldOpen));
+  }
+}
+for (const [toggleId] of drawerPairs) {
+  $(toggleId).addEventListener("click", () => toggleDrawer(toggleId));
+}
+$("question").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    if (!$("send").disabled) $("send").click();
+  }
+});
+for (const button of document.querySelectorAll("[data-command]")) {
+  button.addEventListener("click",()=> {
+    $("question").value = button.dataset.command;
+    toggleDrawer("");
+    $("question").focus();
+  });
+}
+$("run-local").addEventListener("click",async () => {
+  const command = $("question").value.trim(), epoch = state.epoch;
+  if (!command) { notice("请输入本机指令，或选择一个示例。",true); return; }
+  const body = {...snapshot(),command};
+  state.pending = true; controls();
+  try {
+    await free("local",{...body,operation_id:retainedId("local",body)});
+    attempt.local = null;
+    if (!isCurrent(epoch)) return;
+    if ($("question").value.trim() === command) $("question").value = "";
+    notice("");
+    await readChat(epoch);
+    if (isCurrent(epoch)) await readHistory(epoch);
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+});
+$("local-close").addEventListener("click",()=> $("local-review").close());
+$("local-confirm").addEventListener("click",()=> {
+  const id = review;
+  $("local-review").close();
+  if (id) resolveOperation(id,true);
+});
+$("local-review").addEventListener("close",()=> { review = null; });
+$("decline").addEventListener("click",()=> $("consent").close());
+$("accept").addEventListener("click",()=> {
+  state.acknowledged = true;
+  sessionStorage.setItem(consentKey,"yes");
+  $("consent").close(); send();
+});
+$("revoke").addEventListener("click",()=> {
+  state.acknowledged = false;
+  sessionStorage.removeItem(consentKey);
+  notice("下次发送前会再次询问。已发送的请求仍按原状态处理。");
+  controls();
+});
+$("stop").addEventListener("click",async () => {
+  const epoch = state.epoch, turn = state.turns.at(-1);
+  if (!active(turn)) return;
+  state.pending = true; controls();
+  try {
+    await free("stop",{...snapshot(),run_id:turn.id});
+    if (isCurrent(epoch)) await readChat(epoch);
+  } catch (error) { if (isCurrent(epoch)) notice(error.message,true); }
+  finally { if (isCurrent(epoch)) { state.pending = false; controls(); } }
+});
+$("refresh").addEventListener("click",()=>{
+  if (state.pending || state.loading) return;
+  if (state.chat) {
+    const draft = $("question").value;
+    selectChat(state.chat);
+    $("question").value = draft;
+  }
+  else loadProfiles(state.profile).catch(error=>notice(error.message,true));
+});
+render();
+api("free-chat/attachment-config").then(({images,scans})=>{
+  const missing = [!images && "图片",!scans && "扫描 PDF"].filter(Boolean);
+  $("attachment-capabilities").textContent = missing.length ? missing.join("、")+"暂缺本机处理组件；文字附件可用。" :
+    "支持文字文档、截图、照片和扫描 PDF。";
+}).catch(()=>{$("attachment-capabilities").textContent="附件能力暂未读取。";});
+api("chat-config").then(({mode})=>{
+  state.mode = mode;
+  $("mode").textContent = {disabled:"模型关闭 · 历史可读",fixture:"本机替身 · 无外发",qwen:"千问 · 可能收费"}[mode] || "模式未知";
+  return loadProfiles(sessionStorage.getItem("careeragent-active-profile") || sessionStorage.getItem("careeragent-free-profile") || "");
+}).catch(error=>{$("mode").textContent="设置未读取";notice(error.message,true);});
+</script>
+</body>
+</html>

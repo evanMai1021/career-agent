@@ -72,6 +72,13 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("--enable-model-format", launcher.child_command(plan[1]))
         self.assertNotIn("--enable-model-format", launcher.child_command(plan[0]))
 
+    def test_workspace_flag_sets_workbench_enabled_in_config(self):
+        plan = launcher.build_plan(arguments(workspace=True))
+        for spec in plan:
+            command = launcher.child_command(spec)
+            config = command[command.index("--workspace-config") + 1]
+            self.assertEqual(json.loads(config), {"demo_port": 8000, "import_port": 8002, "private_port": None, "model_enabled": False, "workbench_enabled": True})
+
     def test_workspace_command_contains_ports_not_case_data_or_path(self):
         plan = launcher.build_plan(arguments(case_file="examples/careeragent_v1_7_private_case_template.json"))
         for spec in plan:

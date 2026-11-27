@@ -4,7 +4,7 @@ import json
 import os
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
 
 QWEN_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -158,7 +158,7 @@ UPDATE_STUDY_PROGRESS_TOOL = {
 }
 
 
-def create_qwen_client():
+def create_qwen_client(*, asynchronous=False):
     """从本地环境变量读取密钥并创建千问兼容客户端。"""
     # load_dotenv() 只把本地 .env 加载到进程环境，不会打印或上传密钥。
     load_dotenv()
@@ -166,7 +166,8 @@ def create_qwen_client():
     if not api_key:
         raise RuntimeError("未配置DASHSCOPE_API_KEY，请检查本地.env文件。")
 
-    return OpenAI(api_key=api_key, base_url=QWEN_BASE_URL)
+    client = AsyncOpenAI if asynchronous else OpenAI
+    return client(api_key=api_key, base_url=QWEN_BASE_URL)
 
 
 def _empty_usage():

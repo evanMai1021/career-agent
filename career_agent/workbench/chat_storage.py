@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
 
+from career_agent.workbench.lifecycle import visible_table
 from career_agent.workbench.storage import StoreError, encode, now
 
 
@@ -34,7 +35,8 @@ class ChatStore:
 
     @staticmethod
     def session(db, profile_id, conversation_id):
-        row = db.execute("SELECT * FROM conversations WHERE id=? AND profile_id=?", (conversation_id, profile_id)).fetchone()
+        table = visible_table(db,"conversations")
+        row = db.execute(f"SELECT * FROM {table} WHERE id=? AND profile_id=?", (conversation_id, profile_id)).fetchone()
         if row is None:
             raise StoreError("未找到当前档案的会话。", 404)
         return row
@@ -55,7 +57,13 @@ class ChatStore:
         with self.store.transaction() as db:
             self.store._profile(db, profile_id)
             result = []
-            for row in db.execute("SELECT * FROM conversations WHERE profile_id=? ORDER BY created DESC,id", (profile_id,)):
+            table = visible_table(db,"conversations")
+            query = f"SELECT * FROM {table} WHERE profile_id=? ORDER BY created DESC,id"
+            if table=="active_conversations":
+                query = """SELECT c.* FROM active_conversations c LEFT JOIN retention_marks m
+                    ON m.profile_id=c.profile_id AND m.kind='analysis_chat' AND m.item_id=c.id
+                    WHERE c.profile_id=? ORDER BY COALESCE(m.pinned,0) DESC,c.created DESC,c.id"""
+            for row in db.execute(query,(profile_id,)):
                 context = json.loads(row["context"])
                 result.append({"conversation_id": row["id"], "created": row["created"], "titles": [
                     s["body"]["title"] + " · V" + str(s["number"]) for s in context["rule_context"]["snapshots"]]})

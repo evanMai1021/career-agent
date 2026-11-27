@@ -84,7 +84,7 @@ def build_plan(args):
         raise LaunchError("已启用服务的端口不能重复。")
     config = WorkspaceConfig(args.demo_port, args.import_port,
                              args.private_port if args.case_file is not None else None,
-                             args.enable_model_format)
+                             args.enable_model_format, workbench_enabled=workbench)
     return [replace(spec, workspace=config) for spec in specs]
 
 
@@ -212,6 +212,13 @@ def run_services(specs, stop_event, *, startup_seconds=STARTUP_SECONDS):
                 print(f"功能首页：http://127.0.0.1:{specs[0].workspace.demo_port}/", flush=True)
             for spec in specs:
                 print(f"{spec.label}：{spec.url}", flush=True)
+                if spec.workbench_enabled:
+                    for route, name in (
+                        ("/workspace/chat", "自由聊天"),
+                        ("/workspace/study", "学习计划"),
+                        ("/workspace/retention", "提醒与回收站"),
+                    ):
+                        print(f"{name}：http://127.0.0.1:{spec.port}{route}", flush=True)
             while not stop_event.wait(0.1):
                 failed = next((child for child in children if child.process.poll() is not None), None)
                 if failed:

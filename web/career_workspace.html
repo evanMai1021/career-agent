@@ -3,26 +3,25 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>CareerAgent · 本机求职工作台</title>
-<style>
-:root{--paper:#f6f7f2;--ink:#203c35;--muted:#65776e;--line:#dde5dc;--accent:#28654c;--soft:#eaf1e8}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button,select,summary{cursor:pointer}button{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:8px}button:hover{background:var(--soft);border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}button.primary{background:var(--accent);color:white}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b1bd84;outline-offset:3px}input,textarea,select{padding:9px;border:1px solid #ccd8ce;border-radius:8px;background:white;color:var(--ink);max-width:100%;width:100%}input[type=checkbox]{width:auto}textarea{resize:vertical;min-height:160px}label{display:block;font-size:13px;margin:10px 0 4px}h1{font-size:29px;margin:4px 0}h2{font-size:19px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}p{margin-top:0}.muted,small{color:var(--muted)}small{font-size:12px}.eyebrow{font-size:11px;letter-spacing:2px}.banner{padding:10px 24px;border-bottom:1px solid var(--line);background:#e8edda;font-size:13px}.app{display:grid;grid-template-columns:205px minmax(0,1fr) 280px;min-height:calc(100vh - 44px)}.sidebar{padding:25px 18px;background:#f0f3eb;border-right:1px solid var(--line)}.brand{font-size:21px;font-weight:750;margin-bottom:22px}.brand span{color:var(--accent)}.profile-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:white}.profile-card button{margin-top:8px;width:100%}.nav{display:grid;gap:6px;margin-top:24px}.nav button{text-align:left;border:0;background:transparent}.nav button[aria-current=page]{background:var(--accent);color:white}.sidebar footer{margin-top:30px;font-size:12px;color:var(--muted)}main{padding:28px clamp(16px,3vw,40px);min-width:0}.heading{display:flex;gap:12px;justify-content:space-between;align-items:start;margin-bottom:20px}.pill{font-size:12px;padding:4px 9px;border-radius:7px;display:inline-block;background:var(--soft);color:var(--accent)}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:16px}.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.spread{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.note{border-left:3px solid #b1bd84;background:#f3f5ec;padding:12px 14px;font-size:13px}.error{border-color:#bb7154;background:#fcf0e8;color:#884b2e}#notice{padding:12px 15px;border-radius:9px;background:#edf2df;margin-bottom:18px;white-space:pre-wrap}.context{border-left:1px solid var(--line);background:#fafbf7;padding:25px 18px;min-width:0}.context summary{font-weight:700;margin-bottom:10px}.context .item{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere}.context .item.current{border-color:var(--accent);background:var(--soft)}.context small{display:block}.context hr{border:0;border-top:1px solid var(--line);margin:18px 0}.status{font-size:13px;margin:10px 0;white-space:pre-wrap}.mono{font-family:Consolas,monospace;font-size:13px;min-height:230px}.hide,[hidden]{display:none!important}.empty{text-align:center;padding:32px 16px}dialog{border:1px solid var(--line);border-radius:15px;padding:24px;width:min(680px,94vw);color:var(--ink);max-height:90vh;overflow:auto}dialog::backdrop{background:#173b3055}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:15px;border-radius:8px}a{color:var(--accent)}.version-button{font-size:13px;margin:5px 0;width:100%;text-align:left}.tools{padding-top:18px}#profile-form input[type=checkbox]{margin:0 7px 0 0}#versions{overflow-wrap:anywhere}
-@media(max-width:1100px){.app{grid-template-columns:180px minmax(0,1fr)}.sidebar{grid-row:1 / span 2}.context{grid-column:2;grid-row:1;border-left:0;border-bottom:1px solid var(--line);padding:14px 20px}main{grid-column:2}.context .item{width:auto;display:inline-block;margin-right:8px}.context details:not([open])>summary{margin-bottom:0}}
-@media(max-width:620px){.app{display:flex;flex-direction:column}.sidebar{padding:16px;border:0}.brand{margin-bottom:12px}.profile-card{padding:10px}.nav{display:flex;overflow:auto;margin-top:12px}.nav button{white-space:nowrap}.sidebar footer{display:none}.context{order:0;padding:12px 16px}main{order:1;padding:22px 16px}.heading{display:block}.heading .pill{margin-top:8px}.grid{grid-template-columns:1fr}.banner{padding:10px 16px}.card{padding:16px}.mono{min-height:270px}}
-.analysis-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.analysis-cards .card{min-width:0}#analysis-result pre{white-space:pre-wrap;overflow-wrap:anywhere}#analysis-history button{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere}
-#chat-messages pre,#saved-actions pre{white-space:pre-wrap;overflow-wrap:anywhere}.chat-message{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.chat-message.assistant{background:var(--soft)}#chat-proposals button{display:block;margin:8px 0;text-align:left}
-</style>
+<style>[hidden]{display:none!important}</style>
 </head>
-<body>
-<div class="banner"><strong>本机资料库</strong>　自动保存草稿，确认后创建不可变版本。<span id="chat-mode-banner">正在核对聊天模式</span>；仅使用虚构或脱敏资料。本地档案不是登录账户。</div>
+<body class="ca-workspace">
+<header class="ca-header">
+ <div class="ca-bar">
+  <a class="ca-brand" href="/workspace"><span aria-hidden="true">C</span>CareerAgent</a>
+  <!-- workbench navigation -->
+ </div>
+</header>
+<div class="banner"><strong>本机资料库</strong> · 自动保存草稿并确认不可变版本 · <span id="chat-mode-banner">正在核对聊天模式</span> · 仅使用虚构或脱敏资料</div>
 <noscript>请启用 JavaScript。工作台只访问当前本机服务，不使用模型或外部账户。</noscript>
 <div class="app">
 <aside class="sidebar">
- <div class="brand">Career<span>Agent</span></div>
- <div class="profile-card"><label for="profile">当前本地档案</label><select id="profile"><option value="">选择档案</option></select><button id="new-profile">＋ 新建档案</button><button id="refresh">重新读取资料</button></div>
+ <div class="profile-card"><label for="profile">当前本地档案</label><select id="profile"><option value="">选择档案</option></select><div class="profile-actions"><button id="new-profile">＋ 新建</button><button id="refresh">刷新资料</button></div></div>
  <nav class="nav" aria-label="工作台导航"><button data-view="resume" aria-current="page">▤　简历资料</button><button data-view="jd">▦　公司与岗位</button><button data-view="chat">◌　对话与分析</button><button data-view="compare">⇅　投递优先级</button><button data-view="actions">✓　行动与投递</button><button data-view="tools">◷　内置小工具</button></nav>
- <footer><span class="pill" id="chat-mode-pill">聊天模式待核对</span><p>原件不保留<br>无跨设备同步<br>不用于共享电脑隔离</p><a href="/import" target="_blank" rel="noreferrer">旧文件导入页 ↗</a><br><a href="/workspace/prototype" target="_blank" rel="noreferrer">查看交互原型 ↗</a></footer>
+ <footer><a href="/workspace/chat">自由聊天 →</a><br><span class="pill" id="chat-mode-pill">聊天模式待核对</span><p>原件不保留<br>无跨设备同步<br>不用于共享电脑隔离</p><a href="/import" target="_blank" rel="noreferrer">旧文件导入页 ↗</a><br><a href="/workspace/prototype" target="_blank" rel="noreferrer">查看交互原型 ↗</a></footer>
 </aside>
 <main>
- <header class="heading"><div><div class="eyebrow">YOUR CAREER WORKSPACE</div><h1 id="heading">让每份资料有据可查</h1><p class="muted" id="subtitle">先校对草稿，再确认一个可回看的版本。</p></div><span class="pill" id="save-badge">尚未选择资料</span></header>
+ <header class="heading"><div><h1 id="heading">让每份资料有据可查</h1><p class="muted" id="subtitle">先校对草稿，再确认一个可回看的版本。</p></div><span class="pill" id="save-badge">尚未选择资料</span></header>
  <div id="notice" role="status" aria-live="polite">正在连接本机资料库……</div>
  <section id="empty" class="card empty"><h2>从你的本地档案开始</h2><p class="muted">创建档案并确认留存范围后，才能保存简历与岗位资料。</p></section>
  <section id="library" hidden>
@@ -93,11 +92,19 @@ let gapPreview=null, gapRows=[], gapCommand=null, gapSending=false;
 let toolsEpoch=0, toolsOwner='', toolsSnapshot=null, toolsClockBase=0, toolsTick=null, toolsLoadedAt=0;
 const timerCommands=new Map(), timerBusy=new Set();
 
-function node(tag, text, cls) {
+function node(tag,text,cls) {
  const n = document.createElement(tag);
  if (text !== undefined) n.textContent = text;
  if (cls) n.className = cls;
  return n;
+}
+function readStoredProfile() {
+ try { return typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('careeragent-active-profile') || '') : ''; }
+ catch { return ''; }
+}
+function saveStoredProfile(id) {
+ try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('careeragent-active-profile', id || ''); }
+ catch {}
 }
 function showNotice(text, error=false) {
  $('notice').textContent = text;
@@ -274,11 +281,13 @@ function showHistory(version) {
 }
 async function refreshAll() {
  const nextProfiles=(await api('profiles')).profiles;
- const nextId=nextProfiles.some(p=>p.id===profileId)?profileId:nextProfiles[0]?.id||'';
+ const preferredId=profileId || readStoredProfile();
+ const nextId=nextProfiles.some(p=>p.id===preferredId)?preferredId:nextProfiles[0]?.id||'';
  const nextDocuments=nextId?(await api('overview',{profile_id:nextId})).documents:[];
  const result=current&&nextId===profileId&&nextDocuments.some(d=>d.id===current.document.id)?
   await api('document',{profile_id:nextId,document_id:current.document.id}):null;
  profiles=nextProfiles;profileId=nextId;documents=nextDocuments;
+ saveStoredProfile(profileId);
  if(result) displayDocument(result);
  else {current=null;serial=savedSerial=0;failedSave=null;renderNavigation();status('尚未选择资料');}
  showNotice(profileId?'已连接本机资料库。请选择或创建资料；输入后自动保存草稿。':'请先创建本地档案，并确认资料留存范围。');
@@ -301,6 +310,7 @@ $('profile-form').onsubmit=async e=>{
   const nextProfiles=(await api('profiles')).profiles;
   const nextDocuments=(await api('overview',{profile_id:p.id})).documents;
   profiles=nextProfiles;profileId=p.id;documents=nextDocuments;current=null;serial=savedSerial=0;failedSave=null;
+  saveStoredProfile(profileId);
   renderNavigation();status('尚未选择资料');showNotice('本地档案已创建，当前档案资料按留存约定保存。');
   $('profile-dialog').close();profileCommand=null;
   if(view==='chat') await loadAnalysis();
@@ -318,6 +328,7 @@ $('profile').onchange=e=>{const next=e.target.value;return switchSafely(async()=
  showNotice('正在读取所选档案；读取成功前，当前资料仍属于原档案。');
  const nextDocuments=next?(await api('overview',{profile_id:next})).documents:[];
  profileId=next;documents=nextDocuments;current=null;serial=savedSerial=0;failedSave=null;
+ saveStoredProfile(profileId);
  renderNavigation();status('尚未选择资料');showNotice(next?'已切换档案，资料归属以当前档案为准。':'未选择档案。');
  $('analysis-result').replaceChildren();$('analysis-history').replaceChildren();$('job-versions').replaceChildren();$('resume-version').replaceChildren();
  if(next && view==='chat')await loadAnalysis();

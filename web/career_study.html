@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerAgent · 学习计划</title>
+<style>[hidden]{display:none!important}</style>
+</head>
+<body class="ca-study">
+<header class="ca-header">
+  <div class="ca-bar">
+    <a class="ca-brand" href="/workspace"><span aria-hidden="true">C</span>CareerAgent</a>
+    <!-- workbench navigation -->
+    <span class="ca-status">本机保存</span>
+  </div>
+</header>
+<main>
+  <section class="panel stack">
+    <h1>学习计划</h1>
+    <div class="fields">
+      <label>本机档案<select id="profile"></select></label>
+      <label>已保存计划<select id="plan"></select></label>
+    </div>
+    <details id="profile-create"><summary>添加本机档案</summary>
+      <div class="fields">
+        <label>档案名称<input id="profile-name" maxlength="80" placeholder="例如：日常练习档案"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="profile-consent"> 同意将档案、学习计划和记录保存在这台电脑</label>
+      <button type="button" id="add-profile">创建档案</button>
+    </details>
+    <p id="notice" class="receipt" role="status"></p>
+    <details id="generator" open>
+      <summary>新建学习计划</summary>
+      <div class="fields">
+        <label class="span">学习目标<input id="goal" maxlength="140" placeholder="例如：掌握 Python 字典的常见操作"></label>
+        <label>当前基础<select id="level"><option value="beginner">刚开始学</option><option value="some">有基础，想练习</option><option value="review">准备复习</option></select></label>
+        <label>每次可用分钟<input id="minutes" type="number" min="15" max="240" value="40"></label>
+        <label>首个练习日期<input id="first-day" type="date"></label>
+        <label>每天示例开始时间<input id="at" type="time" value="19:30"></label>
+      </div>
+      <p class="muted">时间按香港时间（UTC+8）。生成后可以先修改或增删任务与时间，再预览保存。</p>
+      <div class="row"><button class="primary" type="button" id="generate">生成计划草稿</button><button type="button" id="from-actions">从工作台待办带入</button></div>
+    </details>
+  </section>
+  <section class="panel stack" id="draft-section" hidden>
+    <h2 id="draft-heading">计划草稿</h2>
+    <p id="draft-basis" class="muted"></p>
+    <div class="stack" id="draft-tasks"></div>
+    <div class="row"><button type="button" id="add-draft-task">＋ 添加任务项</button><button type="button" class="primary" id="preview">预览保存计划</button><button type="button" id="discard">关闭草稿</button></div>
+  </section>
+  <section class="panel stack" id="saved" hidden>
+    <h2 id="saved-title"></h2>
+    <p id="saved-basis" class="muted"></p>
+    <div id="saved-tasks" class="stack"></div>
+    <details id="adjustment">
+      <summary>复盘与调整</summary>
+      <p class="muted">已完成且有实际用时的任务可用于调整估时。输入新的排期起点，核对建议后再保存。</p>
+      <div class="row"><label>调整起始日期<input id="adjust-day" type="date"></label>
+        <label>调整开始时间<input id="adjust-at" type="time" value="19:30"></label>
+        <button type="button" id="adjust">生成调整建议</button><button type="button" id="edit">手动调整计划</button></div>
+    </details>
+    <details><summary>历史版本</summary><div id="history" class="row"></div></details>
+  </section>
+</main>
+<dialog id="review" aria-labelledby="review-title">
+  <h2 id="review-title">确认计划</h2>
+  <div class="stack" id="review-body"></div>
+  <p id="review-notice" role="status"></p>
+  <div class="row"><button type="button" id="close-review">返回修改</button><button type="button" id="confirm" class="primary">确认保存</button></div>
+</dialog>
+<dialog id="log-dialog" aria-labelledby="log-title">
+  <h2 id="log-title">记录进度</h2>
+  <div class="stack">
+    <p class="muted">可手工补记，或粘贴你主动提供的外部学习记录。计时已记录的那段时间无需再填。</p>
+    <label>记录来源<select id="log-origin"><option value="manual">手工补记</option><option value="external">外部笔记</option></select></label>
+    <label>读取文字笔记<input id="log-file" type="file" accept=".txt,.md"></label>
+    <label>记录正文<textarea id="log-note" rows="4" maxlength="4000"></textarea></label>
+    <label>额外实际分钟（可留空）<input id="log-minutes" type="number" min="1" max="720"></label>
+    <label>完成情况<select id="log-progress"><option value="note">仅记下反馈</option><option value="working">进行中</option><option value="done">标记任务已完成</option></select></label>
+    <p id="log-notice" role="status"></p>
+    <div class="row"><button type="button" id="close-log">取消</button><button type="button" id="save-log" class="primary">确认保存记录</button></div>
+  </div>
+</dialog>
+<dialog id="history-dialog" aria-labelledby="history-title">
+  <h2 id="history-title">计划历史</h2>
+  <div class="stack" id="history-body"></div>
+  <button type="button" id="close-history">关闭历史</button>
+</dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const state={profile:"",plan:null,draft:null,lockedCount:0,busy:false,logSlot:null,preview:null};
+const attempts=new Map();
+const labels={pending:"待完成",working:"进行中",completed:"已完成",merged:"已合并"};
+const origins={manual:"手工补记",external:"外部笔记",chat:"聊天补记"};
+const id=()=>crypto.randomUUID().replaceAll("-","");
+function el(tag,text,style){const n=document.createElement(tag);if(text)n.textContent=text;if(style)n.className=style;return n;}
+function button(label,action){const n=el("button",label);n.type="button";n.addEventListener("click",action);return n;}
+function scope(){return {profile_id:state.profile,plan_id:state.plan?.id};}
+function notice(text,error=false){$("notice").textContent=text;$("notice").dataset.error=String(error);}
+async function api(path,body){
+  const headers={"x-careeragent-workspace":"local-workbench"};
+  const options={headers,cache:"no-store",signal:AbortSignal.timeout(9000)};
+  if(body){headers["content-type"]="application/json";options.method="POST";options.body=JSON.stringify(body);}
+  const response=await fetch("/workspace/api/"+path,options), data=await response.json();
+  if(!response.ok)throw Error(typeof data.detail==="string"?data.detail:"请求未完成。");
+  return data;
+}
+function study(path,body){return api("study/"+path,body);}
+async function write(path,body){
+  const signature=JSON.stringify(body), previous=attempts.get(path);
+  const key=previous?.signature===signature?previous.id:id();
+  attempts.set(path,{signature,id:key});
+  const result=await study(path,{...body,operation_id:key});
+  attempts.delete(path);return result;
+}
+function controls(){
+  $("profile").disabled=state.busy;
+  $("add-profile").disabled=state.busy;
+  $("plan").disabled=state.busy||!state.profile;
+  $("generate").disabled=state.busy||!state.profile;
+  $("from-actions").disabled=state.busy||!state.profile;
+  $("add-draft-task").disabled=state.busy;
+  for(const id of ["preview","confirm","save-log","adjust","edit"])$(id).disabled=state.busy;
+}
+async function act(action,errorId=null){
+  if(state.busy)return null;
+  state.busy=true;controls();
+  try{return await action();}
+  catch(error){if(errorId)$(errorId).textContent=error.message;else notice(error.message,true);return null;}
+  finally{state.busy=false;controls();}
+}
+function duration(ms){
+  if(ms===null||ms===undefined)return "未知";
+  if(ms===0)return "0 秒";
+  if(ms<1000)return "不到 1 秒";
+  const seconds=Math.floor(ms/1000);
+  return Math.floor(seconds/60)+" 分 "+seconds%60+" 秒";
+}
+function taskSummary(task){
+  const card=el("article",null,"card");
+  card.append(el("h3",task.title),el("p",task.phase+" · "+task.day+" "+task.at+" · 预计 "+task.low+"–"+task.high+" 分钟","muted"),el("p",task.detail));
+  return card;
+}
+function planSummary(container,body){
+  container.replaceChildren(el("p",body.goal+" · 每次可用 "+body.minutes+" 分钟"),...body.tasks.map(taskSummary));
+}
+function input(label,type,value,apply){
+  const wrapper=el("label",label), control=el(type==="textarea"?"textarea":"input");
+  if(type!=="textarea")control.type=type;
+  else control.rows=2;
+  control.value=value;control.addEventListener("input",()=>apply(control.value));wrapper.append(control);return wrapper;
+}
+function nextDayIso(day){
+  const dt=new Date((day||$("first-day").value||"2026-11-28")+"T00:00:00Z");
+  dt.setUTCDate(dt.getUTCDate()+1);
+  return dt.toISOString().slice(0,10);
+}
+function renderDraftTasks(){
+  if(!state.draft)return;
+  const tasks=state.draft.body.tasks;
+  $("draft-tasks").replaceChildren(...tasks.map((task,index)=>{
+    const card=el("article",null,"card"), fields=el("div",null,"fields");
+    const title=input("任务名称","text",task.title,value=>task.title=value); title.className="span";
+    const detail=input("练习与产出","textarea",task.detail,value=>task.detail=value);detail.className="span";
+    fields.append(title,detail,input("日期","date",task.day,value=>task.day=value),input("开始时间","time",task.at,value=>task.at=value),
+      input("预计最少分钟","number",task.low,value=>task.low=Number(value)),input("预计最多分钟","number",task.high,value=>task.high=Number(value)));
+    const head=el("div",null,"row spread");
+    head.append(el("h3",task.phase));
+    if(tasks.length>1 && index>=state.lockedCount){
+      head.append(button("移除",()=>{tasks.splice(index,1);renderDraftTasks();}));
+    }
+    card.append(head,fields);return card;
+  }));
+}
+function showDraft(body,basis,adjusting){
+  state.draft={body:structuredClone(body),basis,plan_id:adjusting?state.plan.id:null,revision:adjusting?state.plan.revision:null};
+  state.lockedCount=adjusting?state.plan.body.tasks.length:0;
+  $("draft-heading").textContent=adjusting?"调整草稿":"计划草稿";
+  $("draft-basis").textContent=basis;
+  renderDraftTasks();
+  $("draft-section").hidden=false;
+  $("draft-heading").scrollIntoView({block:"nearest"});
+}
+function clearDraft(){state.draft=null;state.lockedCount=0;$("draft-section").hidden=true;}
+function timerButtons(container,progress){
+  const timer=progress.timer;
+  const add=(label,action)=>{
+    const b=button(label,()=>controlTimer(progress.slot,action,timer));
+    container.append(b);return b;
+  };
+  if(timer){
+    if(timer.status==="running")add("暂停计时","pause");
+    else add("继续计时","resume");
+    add("结束并记录用时","stop");
+  }else if(!["completed","merged"].includes(progress.status)){
+    add("开始任务计时","start").disabled=state.plan.timer_busy;
+  }
+}
+function renderSaved(){
+  const plan=state.plan;$("saved").hidden=!plan;
+  if(!plan)return;
+  $("saved-title").textContent=plan.body.goal+" · V"+plan.revision;
+  $("saved-basis").textContent=plan.basis;
+  $("saved-tasks").replaceChildren(...plan.body.tasks.map((task,slot)=>{
+    const progress=plan.progress[slot],card=taskSummary(task);
+    const lines=el("div",null,"row");
+    lines.append(el("span",labels[progress.status]||progress.status,"badge"),el("span","实际用时："+duration(progress.actual_ms)));
+    if(progress.timer){
+      const clock=el("small",(progress.timer.status==="running"?"本次计时中：":"本次已暂停：")+duration(progress.timer.elapsed_ms));
+      if(progress.timer.status==="running"){
+        clock.dataset.clock=String(progress.timer.elapsed_ms);clock.dataset.since=String(performance.now());
+      }
+      lines.append(clock);
+    }
+    const actions=el("div",null,"row");timerButtons(actions,progress);
+    if(progress.status!=="merged")actions.append(button("补记进度",()=>openLog(slot)));
+    card.append(lines,actions);
+    if(progress.logs.length){
+      const log=el("details",null,"log-list");
+      log.append(el("summary","进度记录（"+progress.logs.length+"）"));
+      for(const entry of progress.logs){
+        log.append(el("small",origins[entry.origin]+" · "+(entry.minutes===null?"用时未填写":entry.minutes+" 分钟"),"muted"),
+                   el("p",entry.note,"note"));
+      }
+      card.append(log);
+    }
+    return card;
+  }));
+  $("history").replaceChildren(...plan.history.map(entry=>button("查看 V"+entry.revision,()=>history(entry.revision))));
+}
+setInterval(()=>{
+  for(const value of document.querySelectorAll("[data-clock]"))value.textContent="本次计时中："+duration(Number(value.dataset.clock)+performance.now()-Number(value.dataset.since));
+},1000);
+async function loadPlans(preferred=""){
+  const result=await study("list",{profile_id:state.profile});
+  $("first-day").value||=result.today;$("adjust-day").value||=result.today;
+  $("plan").replaceChildren(new Option("选择已保存计划",""),...result.plans.map(plan=>new Option(plan.goal,plan.id)));
+  const target=result.plans.some(plan=>plan.id===preferred)?preferred:result.plans[0]?.id||"";
+  $("plan").value=target;
+  state.plan=target?await study("view",{profile_id:state.profile,plan_id:target}):null;
+  sessionStorage.setItem("careeragent-study-plan",target);renderSaved();
+}
+async function refreshSaved(){
+  state.plan=await study("view",scope());renderSaved();
+}
+$("profile").addEventListener("change",()=>act(async()=>{
+  state.profile=$("profile").value;
+  sessionStorage.setItem("careeragent-active-profile",state.profile);
+  sessionStorage.setItem("careeragent-study-profile",state.profile);
+  state.plan=null;renderSaved();clearDraft();notice("");
+  await loadPlans();
+}));
+$("plan").addEventListener("change",()=>act(async()=>{
+  const plan_id=$("plan").value;
+  state.plan=null;renderSaved();clearDraft();
+  state.plan=plan_id?await study("view",{profile_id:state.profile,plan_id}):null;
+  sessionStorage.setItem("careeragent-study-plan",plan_id);renderSaved();
+}));
+$("generate").addEventListener("click",()=>act(async()=>{
+  const result=await study("generate",{profile_id:state.profile,goal:$("goal").value.trim(),level:$("level").value,
+    minutes:Number($("minutes").value),first_day:$("first-day").value,at:$("at").value});
+  showDraft(result.body,result.basis,false);notice("草稿已生成，可以修改或增删任务。");
+}));
+$("from-actions").addEventListener("click",()=>act(async()=>{
+  const {actions}=await api("actions",{profile_id:state.profile});
+  const pending=(actions||[]).filter(a=>(a.body?.status||"pending")==="pending").slice(0,10);
+  if(!pending.length){notice("当前档案暂无待完成的工作台任务。",true);return;}
+  const minutes=Math.min(240,Math.max(15,Number($("minutes").value)||40));
+  const at=$("at").value||"19:30";
+  let day=$("first-day").value||"2026-11-28";
+  const tasks=pending.map((item,idx)=>{
+    if(idx>0)day=nextDayIso(day);
+    return {phase:"待办",title:item.body.title,detail:item.body.detail||"对照工作台待办完成练习。",day,at,low:Math.max(5,Math.round(minutes*.5)),high:minutes};
+  });
+  showDraft({goal:$("goal").value.trim()||"工作台待办学习计划",level:$("level").value,minutes,tasks},"从工作台当前待办生成草稿，保存前可编辑时间与内容。",false);
+  notice("已带入 "+tasks.length+" 条工作台待办到草稿。");
+}));
+$("add-draft-task").addEventListener("click",()=>{
+  if(!state.draft)return;
+  const tasks=state.draft.body.tasks;
+  if(tasks.length>=10){notice("每个学习计划最多包含 10 个任务。",true);return;}
+  const last=tasks.at(-1);
+  tasks.push({phase:"练习",title:"新学习任务",detail:"填写具体练习与产出。",day:nextDayIso(last?.day),at:last?.at||$("at").value||"19:30",low:15,high:Math.min(state.draft.body.minutes||40,30)});
+  renderDraftTasks();
+});
+$("edit").addEventListener("click",()=>showDraft(state.plan.body,"手动调整任务或排期。",true));
+$("adjust").addEventListener("click",()=>act(async()=>{
+  const result=await study("adjust",{...scope(),revision:state.plan.revision,first_day:$("adjust-day").value,at:$("adjust-at").value});
+  showDraft(result.body,result.basis,true);notice("调整草稿已生成。");
+}));
+$("discard").addEventListener("click",clearDraft);
+$("preview").addEventListener("click",()=>act(async()=>{
+  state.preview=await write("preview",{profile_id:state.profile,...state.draft});
+  $("review-title").textContent="预览计划 V"+state.preview.revision;
+  planSummary($("review-body"),state.preview.body);
+  if(state.preview.conflicts.length){
+    $("review-body").append(el("strong","这些时间段可能重叠","warning"));
+    for(const conflict of state.preview.conflicts)$("review-body").append(el("p",conflict,"warning"));
+  }
+  $("review-notice").textContent="";
+  $("review").showModal();
+}));
+$("close-review").addEventListener("click",()=>$("review").close());
+$("confirm").addEventListener("click",()=>act(async()=>{
+  const result=await study("confirm",{profile_id:state.profile,preview_id:state.preview.preview_id,confirmed:true});
+  $("review").close();clearDraft();$("generator").open=false;
+  await loadPlans(result.plan_id);notice("已保存计划 V"+result.revision+"。");
+},"review-notice"));
+function openLog(slot){
+  state.logSlot=slot;$("log-title").textContent="记录进度 · "+state.plan.body.tasks[slot].title;
+  $("log-origin").value="manual";$("log-file").value="";$("log-note").value="";$("log-minutes").value="";
+  $("log-progress").value="note";$("log-notice").textContent="";$("log-dialog").showModal();
+}
+$("log-file").addEventListener("change",async()=>{
+  const file=$("log-file").files[0];
+  if(!file)return;
+  try{
+    if(file.size>16000)throw Error("请选一份较短的 TXT 或 Markdown 笔记。");
+    const bytes=await file.arrayBuffer(),text=new TextDecoder("utf-8",{fatal:true}).decode(bytes).trim();
+    if(!text||text.length>4000||text.includes("\x00"))throw Error("笔记需包含 1 至 4000 字的 UTF-8 文字。");
+    $("log-note").value=text;$("log-origin").value="external";$("log-notice").textContent="请核对导入的文字，再确认保存。";
+  }catch(error){$("log-notice").textContent=error.message;}
+});
+$("close-log").addEventListener("click",()=>$("log-dialog").close());
+$("save-log").addEventListener("click",()=>act(async()=>{
+  await write("log",{...scope(),slot:state.logSlot,origin:$("log-origin").value,note:$("log-note").value.trim(),
+    minutes:$("log-minutes").value?Number($("log-minutes").value):null,progress:$("log-progress").value,confirmed:true});
+  $("log-dialog").close();await refreshSaved();notice("学习记录已保存。");
+},"log-notice"));
+async function controlTimer(slot,action,timer){
+  await act(async()=>{
+    await write("timer",{...scope(),slot,action,...(timer?{timer_id:timer.id,timer_revision:timer.revision}:{})});
+    await refreshSaved();
+    notice({start:"已开始任务计时。",pause:"任务计时已暂停。",resume:"已继续任务计时。",stop:"任务计时已归入实际用时。"}[action]);
+  });
+}
+async function history(revision){
+  await act(async()=>{
+    const result=await study("history",{...scope(),revision});
+    $("history-title").textContent="历史版本 V"+result.revision;planSummary($("history-body"),result.body);
+    $("history-dialog").showModal();
+  });
+}
+$("close-history").addEventListener("click",()=>$("history-dialog").close());
+let profileAttempt=null;
+async function loadProfiles(preferred=""){
+  const {profiles}=await api("profiles");
+  $("profile").replaceChildren(...profiles.map(item=>new Option(item.label,item.id)));
+  if(!profiles.length){
+    $("profile").append(new Option("尚无档案",""));
+    $("profile-create").open=true;
+    state.profile="";$("plan").replaceChildren(new Option("选择已保存计划",""));
+    state.plan=null;renderSaved();clearDraft();
+    notice("暂无本机档案，请先在上方展开「添加本机档案」创建。");
+    return;
+  }
+  const savedProfile=preferred||sessionStorage.getItem("careeragent-active-profile")||sessionStorage.getItem("careeragent-free-profile")||sessionStorage.getItem("careeragent-study-profile");
+  state.profile=profiles.some(item=>item.id===savedProfile)?savedProfile:profiles[0].id;
+  sessionStorage.setItem("careeragent-active-profile",state.profile);
+  sessionStorage.setItem("careeragent-study-profile",state.profile);
+  $("profile").value=state.profile;
+  await loadPlans(sessionStorage.getItem("careeragent-study-plan")||"");
+  $("generator").open=!state.plan;
+}
+$("add-profile").addEventListener("click",()=>act(async()=>{
+  const label=$("profile-name").value.trim();
+  if(!label||!$("profile-consent").checked){notice("请填写档案名称并确认本机保存。",true);return;}
+  if(!profileAttempt||profileAttempt.label!==label)profileAttempt={label,id:id()};
+  const created=await api("profiles",{label,storage_consent:true,operation_id:profileAttempt.id});
+  profileAttempt=null;
+  $("profile-name").value="";$("profile-consent").checked=false;$("profile-create").open=false;
+  await loadProfiles(created.id);notice("本机档案已创建，可以开始制定学习计划。");
+}));
+controls();
+act(()=>loadProfiles());
+</script>
+</body>
+</html>

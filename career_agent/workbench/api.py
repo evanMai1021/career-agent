@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -25,16 +26,42 @@ HEADER = "local-workbench"
 MAX_BODY = 256 * 1024
 
 
-def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_provider=None, chat_timeout=25):
+def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_provider=None, chat_timeout=25,
+                      free_chat_provider=None, research_searcher=None, research_reader=None, lifecycle_clock=None):
     from career_agent.workbench.chat_storage import ChatStore
     from career_agent.workbench.chat_model import ChatRunner
     from career_agent.workbench.tracking import TrackingStore
+    from career_agent.workbench.free_chat import (
+        FreeChatStore, FreeChatRunner, NewFreeChat, FreeConversation, FreeSend, FreeRun, FreeEvents,
+    )
+    from career_agent.workbench.free_operations import ConfirmLocalPreview, FreeOperations, LocalCommand, LocalPreview
+    from career_agent.workbench.free_memory import FreeMemory, MemoryPreview
+    from career_agent.workbench.free_research import FreeResearch, ResearchPreview
+    from career_agent.workbench.study import (
+        PlanRevision, PlanScope, StudyAdjust, StudyConfirm, StudyGenerate, StudyLog, StudyPreview, StudyStore, StudyTimer,
+    )
+    from career_agent.workbench.lifecycle import Lifecycle, PinItem, ReminderControl, ReminderPoll, RetentionConfirm, RetentionPreview, RetentionSettings
+    from career_agent.workbench.free_attachments import (
+        AttachmentPage, AttachmentSendPreview, EditAttachmentPage, FreeAttachments, MAX_FILE_BYTES,
+        SelectedAttachmentPage, UploadAttachment, attachment_capabilities,
+    )
     store.interrupt_runs()
     chat = ChatStore(store, chat_mode)
     tracking = TrackingStore(store)
     from career_agent.workbench.timing import TimerStore
     timing = TimerStore(store)
+    study = StudyStore(store,tracking,timing)
+    lifecycle = Lifecycle(store,lifecycle_clock)
+    free_operations = FreeOperations(store, tracking, timing, study)
     runner = ChatRunner(chat, chat_provider, chat_timeout)
+    free_chat = FreeChatStore(store, chat_mode)
+    free_memory = FreeMemory(store)
+    free_attachments = FreeAttachments(store, free_chat)
+    attachment_lock = asyncio.Lock()
+    free_runner = FreeChatRunner(free_chat, chat_timeout, free_chat_provider)
+    free_chat.interrupt()
+    free_research = FreeResearch(store,chat_mode,research_searcher,research_reader)
+    free_research.interrupt()
     previous_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
@@ -43,17 +70,54 @@ def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_p
             try:
                 yield state
             finally:
-                await runner.shutdown()
+                try:
+                    await free_research.shutdown()
+                finally:
+                    try:
+                        await free_runner.shutdown()
+                    finally:
+                        await runner.shutdown()
     app.router.lifespan_context = lifespan
     import_lock = import_lock or asyncio.Lock()
     app.state.workbench_enabled = True
 
+    def workbench_page(filename, error, current):
+        try:
+            html = (WEB_ROOT / filename).read_text(encoding="utf-8")
+            style = (WEB_ROOT / "workbench_theme.css").read_text(encoding="utf-8")
+            script = (WEB_ROOT / "lifecycle_notice.js").read_text(encoding="utf-8")
+            links = []
+            for path, label in (
+                ("/workspace", "求职工作台"),
+                ("/workspace/chat", "自由聊天"),
+                ("/workspace/study", "学习计划"),
+                ("/workspace/retention", "提醒与回收站"),
+            ):
+                selected = ' aria-current="page"' if path == current else ""
+                links.append(f'<a href="{path}"{selected}>{label}</a>')
+            navigation = '<nav class="ca-nav" aria-label="主要导航">' + "".join(links) + "</nav>"
+            html = html.replace("<!-- workbench navigation -->", navigation, 1)
+            html = html.replace("</head>", f"<style>{style}</style></head>", 1)
+            html = html.replace("</body>", f"<script>{script}</script></body>", 1)
+            return HTMLResponse(html)
+        except (OSError,UnicodeError):
+            raise HTTPException(503,error) from None
+
     @app.get("/workspace", response_class=HTMLResponse, include_in_schema=False)
     def page():
-        try:
-            return HTMLResponse((WEB_ROOT / "career_workspace.html").read_text(encoding="utf-8"))
-        except (OSError, UnicodeError):
-            raise HTTPException(503, "工作台页面暂不可用。") from None
+        return workbench_page("career_workspace.html", "工作台页面暂不可用。", "/workspace")
+
+    @app.get("/workspace/chat", response_class=HTMLResponse, include_in_schema=False)
+    def free_chat_page():
+        return workbench_page("career_chat.html", "自由聊天页面暂不可用。", "/workspace/chat")
+
+    @app.get("/workspace/study", response_class=HTMLResponse, include_in_schema=False)
+    def study_page():
+        return workbench_page("career_study.html", "学习计划页面暂不可用。", "/workspace/study")
+
+    @app.get("/workspace/retention",response_class=HTMLResponse,include_in_schema=False)
+    def lifecycle_page():
+        return workbench_page("career_retention.html", "提醒与回收站页面暂不可用。", "/workspace/retention")
 
     @app.middleware("http")
     async def workbench_header(request, call_next):
@@ -98,6 +162,182 @@ def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_p
     async def create_profile(request: Request):
         return await command(request, CreateProfile, store.create_profile)
 
+    @app.post("/workspace/api/free-chat/new", include_in_schema=False)
+    async def free_new(request: Request):
+        return await command(request, NewFreeChat, free_chat.create)
+
+    @app.post("/workspace/api/study/list", include_in_schema=False)
+    async def study_list(request: Request):
+        return await command(request, Scope, study.list)
+
+    @app.post("/workspace/api/retention/view",include_in_schema=False)
+    async def retention_view(request: Request):
+        return await command(request,Scope,lifecycle.view)
+
+    @app.post("/workspace/api/retention/settings",include_in_schema=False)
+    async def retention_settings(request: Request):
+        return await command(request,RetentionSettings,lifecycle.save)
+
+    @app.post("/workspace/api/retention/pin",include_in_schema=False)
+    async def retention_pin(request: Request):
+        return await command(request,PinItem,lifecycle.pin)
+
+    @app.post("/workspace/api/retention/preview",include_in_schema=False)
+    async def retention_preview(request: Request):
+        return await command(request,RetentionPreview,lifecycle.preview)
+
+    @app.post("/workspace/api/retention/confirm",include_in_schema=False)
+    async def retention_confirm(request: Request):
+        return await command(request,RetentionConfirm,lifecycle.confirm)
+
+    @app.post("/workspace/api/retention/poll",include_in_schema=False)
+    async def retention_poll(request: Request):
+        return await command(request,ReminderPoll,lifecycle.poll)
+
+    @app.post("/workspace/api/retention/reminder",include_in_schema=False)
+    async def retention_reminder(request: Request):
+        return await command(request,ReminderControl,lifecycle.reminder_control)
+
+    @app.post("/workspace/api/study/generate", include_in_schema=False)
+    async def study_generate(request: Request):
+        return await command(request, StudyGenerate, study.generate)
+
+    @app.post("/workspace/api/study/preview", include_in_schema=False)
+    async def study_preview(request: Request):
+        return await command(request, StudyPreview, study.preview)
+
+    @app.post("/workspace/api/study/confirm", include_in_schema=False)
+    async def study_confirm(request: Request):
+        return await command(request, StudyConfirm, study.confirm)
+
+    @app.post("/workspace/api/study/view", include_in_schema=False)
+    async def study_view(request: Request):
+        return await command(request, PlanScope, study.view)
+
+    @app.post("/workspace/api/study/history", include_in_schema=False)
+    async def study_history(request: Request):
+        return await command(request, PlanRevision, study.history)
+
+    @app.post("/workspace/api/study/adjust", include_in_schema=False)
+    async def study_adjust(request: Request):
+        return await command(request, StudyAdjust, study.adjust)
+
+    @app.post("/workspace/api/study/log", include_in_schema=False)
+    async def study_log(request: Request):
+        return await command(request, StudyLog, study.log)
+
+    @app.post("/workspace/api/study/timer", include_in_schema=False)
+    async def study_timer(request: Request):
+        return await command(request, StudyTimer, study.timer)
+
+    @app.post("/workspace/api/free-chat/list", include_in_schema=False)
+    async def free_list(request: Request):
+        return await command(request, Scope, free_chat.list)
+
+    @app.post("/workspace/api/free-chat/view", include_in_schema=False)
+    async def free_view(request: Request):
+        return await command(request, FreeConversation, free_chat.view)
+
+    @app.post("/workspace/api/free-chat/send", include_in_schema=False)
+    async def free_send(request: Request):
+        result = await command(request, FreeSend, free_chat.start)
+        if isinstance(result, dict):
+            free_runner.schedule(result["run_id"])
+        return result
+
+    @app.post("/workspace/api/free-chat/events", include_in_schema=False)
+    async def free_events(request: Request):
+        return await command(request, FreeEvents, free_chat.events)
+
+    @app.post("/workspace/api/free-chat/local", include_in_schema=False)
+    async def free_local(request: Request):
+        return await command(request, LocalCommand, free_operations.start)
+
+    @app.post("/workspace/api/free-chat/local-confirm", include_in_schema=False)
+    async def free_local_confirm(request: Request):
+        return await command(request, ConfirmLocalPreview, free_operations.confirm)
+
+    @app.post("/workspace/api/free-chat/local-cancel", include_in_schema=False)
+    async def free_local_cancel(request: Request):
+        return await command(request, LocalPreview, free_operations.cancel)
+
+    @app.post("/workspace/api/free-chat/research-preview", include_in_schema=False)
+    async def free_research_preview(request: Request):
+        return await command(request, ResearchPreview, free_research.preview)
+
+    @app.post("/workspace/api/free-chat/research-confirm", include_in_schema=False)
+    async def free_research_confirm(request: Request):
+        result = await command(request, ConfirmLocalPreview, free_research.confirm)
+        if isinstance(result,dict) and result["scheduled"]:
+            free_research.schedule(result["id"])
+        return result
+
+    @app.post("/workspace/api/free-chat/research-status", include_in_schema=False)
+    async def free_research_status(request: Request):
+        return await command(request, LocalPreview, free_research.status)
+
+    @app.post("/workspace/api/free-chat/memory-preview", include_in_schema=False)
+    async def free_memory_preview(request: Request):
+        return await command(request, MemoryPreview, free_memory.preview)
+
+    @app.post("/workspace/api/free-chat/memory-confirm", include_in_schema=False)
+    async def free_memory_confirm(request: Request):
+        return await command(request, ConfirmLocalPreview, free_memory.confirm)
+
+    @app.get("/workspace/api/free-chat/attachment-config", include_in_schema=False)
+    async def free_attachment_config():
+        return attachment_capabilities()
+
+    @app.post("/workspace/api/free-chat/attachment", include_in_schema=False)
+    async def free_attachment_upload(request: Request):
+        from career_agent.services.file_import_server import _read_upload
+        if (request.headers.get("content-type") != "application/octet-stream"
+                or request.headers.get("x-attachment-consent") != "true"):
+            raise HTTPException(415, "请确认在本机保存原件，并按附件格式上传。")
+        try:
+            scope = UploadAttachment(
+                profile_id=request.headers.get("x-profile-id",""),
+                conversation_id=request.headers.get("x-conversation-id",""),
+                operation_id=request.headers.get("x-operation-id",""),
+                filename=unquote(request.headers.get("x-attachment-name",""),errors="strict"))
+            await run_in_threadpool(free_attachments.allowed,scope)
+            if attachment_lock.locked():
+                raise HTTPException(503,"另一个附件正在处理，请稍后重试。")
+            async with attachment_lock:
+                data = await asyncio.wait_for(_read_upload(request,MAX_FILE_BYTES,too_large="附件不能超过 10 MiB。"),20)
+                return await run_in_threadpool(free_attachments.upload,scope,data)
+        except StoreError as error:
+            raise HTTPException(error.status,str(error)) from None
+        except (TimeoutError,ClientDisconnect):
+            raise HTTPException(408,"附件传输未完成，未确认保存。") from None
+        except (ValueError,UnicodeError):
+            raise HTTPException(422,"附件名称或聊天归属无效。") from None
+
+    @app.post("/workspace/api/free-chat/attachment-page", include_in_schema=False)
+    async def free_attachment_page(request: Request):
+        return await command(request, AttachmentPage, free_attachments.page)
+
+    @app.post("/workspace/api/free-chat/attachment-edit", include_in_schema=False)
+    async def free_attachment_edit(request: Request):
+        return await command(request, EditAttachmentPage, free_attachments.edit)
+
+    @app.post("/workspace/api/free-chat/attachment-preview", include_in_schema=False)
+    async def free_attachment_preview(request: Request):
+        return await command(request, AttachmentSendPreview, free_attachments.preview)
+
+    @app.post("/workspace/api/free-chat/attachment-document", include_in_schema=False)
+    async def free_attachment_document(request: Request):
+        return await command(request, SelectedAttachmentPage, free_attachments.document_preview)
+
+    @app.post("/workspace/api/free-chat/stop", include_in_schema=False)
+    async def free_stop(request: Request):
+        def stop(scope):
+            return {**free_chat.cancel(scope), "run_id": scope.run_id}
+        result = await command(request, FreeRun, stop)
+        if isinstance(result, dict) and result["status"] == "cancelled":
+            free_runner.cancel(result["run_id"])
+        return result
+
     @app.post("/workspace/api/overview", include_in_schema=False)
     async def overview(request: Request):
         return await command(request, Scope, lambda r: {"documents": store.overview(r.profile_id)})
@@ -136,7 +376,12 @@ def install_workbench(app, store, import_lock=None, chat_mode="disabled", chat_p
 
     @app.get("/workspace/api/chat-config", include_in_schema=False)
     async def chat_config():
-        return {"mode": chat_mode, "real_model_enabled": chat_mode == "qwen"}
+        from career_agent.workbench.model_provider import public_model_info
+        try:
+            model_info = public_model_info()
+        except (NotImplementedError, ValueError):
+            model_info = None
+        return {"mode": chat_mode, "real_model_enabled": chat_mode == "qwen", "model_config": model_info}
 
     @app.post("/workspace/api/conversations", include_in_schema=False)
     async def create_conversation(request: Request):

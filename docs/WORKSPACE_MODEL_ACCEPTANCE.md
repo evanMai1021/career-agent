@@ -1,6 +1,6 @@
 # 工作台真实模型最小联调
 
-日期：2026-10-22。用户明确授权真实模型联调，新电脑安装和朋友试用暂缓。本轮只验证已有千问适配，不安装依赖、不修改业务代码、不执行Git提交/合并/推送，也不推进Hello-Agents学习。
+日期：2026-10-22。用户明确授权真实模型联调，新电脑安装和朋友试用暂缓。本轮只验证已有千问适配，不安装依赖、不修改业务代码，也不执行Git提交/合并/推送。
 
 ## 外发与实际调用
 
@@ -35,3 +35,13 @@
 阶段7本轮授权范围已验收。新电脑安装和朋友亲测按用户要求延期，未执行、不记通过，也不作为本轮继续执行的阻塞项。项目不自动变更发布版本或Git状态。
 
 联调结束恢复模型默认关闭，以便查看历史时不继续外发。以后使用真实模型仍须显式`--workspace-chat-mode qwen`，每次在页面核对范围并确认发送。正常使用与资料管理见[上手说明](WORKSPACE_QUICKSTART.md)。
+
+## 2026-11-28 自由聊天真实千问分项联调
+
+在用户授权下于独立隔离数据目录 `notes/stage4-live-acceptance-2026-11-28` 执行了纯合成数据（档案：`阶段四联调验收`）的自由聊天真实千问最小联调，随后切换回 `--workspace-chat-mode disabled` 重启服务并在真实浏览器中走查 `/workspace/chat`、`/workspace/study`、`/workspace` 与 `/workspace/retention`：
+
+- **文本流式 + 思考过程（`qwen3.8-flash`，`enable_thinking=True`）**：已完成。提问 `请用两句话解释 Python 字典，并给出一行示例代码。`，流式写入 165 字思路说明与 133 字回答正文，用量返回输入 `134` tokens、输出 `159` tokens。
+- **多模态图片识图（`qwen3-vl-plus`）**：首次联调暴露原默认模型 `qwen-vl-plus` 在当前账号/接口返回 404 `model_not_found`，已将 `career_agent/workbench/model_provider.py` 中 `DEFAULT_VISION_MODEL` 修正为 `qwen3-vl-plus` 后重跑通过；正确识别合成 PNG 图片内容 `PYTHON DICT 2026`，用量返回输入 `272` tokens、输出 `19` tokens。
+- **千问联网搜索（`qwen-plus`）**：首次联调在 `httpx.Timeout(10, connect=4)` 下发生超时，已将 `career_agent/workbench/public_web.py` 搜索超时放宽至 `httpx.Timeout(24, connect=6)`（总截止 26s）后重跑 `Python 3.13 dict tutorial` 通过；返回 4 条公开来源并渲染来源卡片，用量字段由接口返回为空（未构造伪造用量）。
+- **公开网页读取（SSRF 边界）**：测试 `https://docs.python.org/zh-cn/3.13/tutorial/datastructures.html` 时，因测试宿主机当前代理/Fake-IP 网卡将外部域名解析为 `198.18.0.x` 非公网地址，`global_address()` 按安全设计拦截并返回 `blocked`（维持严格 SSRF 防护，不放宽内网/保留网段拦截）。
+- **`disabled` 模式重启浏览器走查**：重启至 `http://127.0.0.1:8150`（`disabled` 模式）后，上述文本思路流、识图答案、搜索 4 条来源与 `blocked` 拦截提示均完整持久化呈现；完成本机放宽指令 `新建任务：阶段四验收练习；核对联调结果` 预览确认、学习计划页“从工作台待办带入”+ 新增任务项保存 `V1`、工作台与回收站跨页档案共享及全页零横向溢出验证，控制台报错 0。

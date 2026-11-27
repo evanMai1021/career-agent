@@ -14,7 +14,9 @@ def build_app(args):
     raw_config = getattr(args, "workspace_config", None)
     config = WorkspaceConfig.decode(raw_config) if raw_config is not None else None
     if config is not None and (config.port(args.service) != args.port
-                              or (args.service == "import" and config.model_enabled != args.enable_model_format)):
+                              or (args.service == "import" and (
+                                  config.model_enabled != args.enable_model_format
+                                  or config.workbench_enabled != getattr(args, "workspace", False)))):
         raise ValueError("页面启动配置不一致。")
     if args.service == "demo":
         from career_agent.services.api_app import create_app

@@ -38,10 +38,10 @@ class FileImportError(ValueError):
         super().__init__(ERRORS[self.code])
 
 
-def validate_input(content, kind):
+def validate_input(content, kind, *, max_bytes=MAX_FILE_BYTES):
     if not isinstance(kind, str) or kind not in FORMATS:
         raise FileImportError("type")
-    if not isinstance(content, bytes) or not 0 < len(content) <= MAX_FILE_BYTES:
+    if not isinstance(content, bytes) or not 0 < len(content) <= max_bytes:
         raise FileImportError("size")
 
 
@@ -59,9 +59,9 @@ def _safe_text(text):
     return text
 
 
-def _extract(content, kind):
+def _extract(content, kind, *, max_bytes=MAX_FILE_BYTES, allow_empty=False):
     """只在受限工作进程内调用；测试可直接验证提取规则。"""
-    validate_input(content, kind)
+    validate_input(content, kind, max_bytes=max_bytes)
     segments = []
     total = 0
 
@@ -133,7 +133,7 @@ def _extract(content, kind):
         blocks(document, "正文·")
         notes = ["只提取正文普通段落与表格（合并单元格不重复）；位置是结构顺序，不是 Word 页码。",
                  "图片、文本框、页眉页脚、脚注及修订等内容可能遗漏；请对照原件，不代表完整简历。"]
-    if not any(item["text"].strip() for item in segments):
+    if not allow_empty and not any(item["text"].strip() for item in segments):
         raise FileImportError("empty")
     return {"format": kind, "segments": segments, "warnings": notes,
             "verification": "unverified", "analysis_performed": False, "saved": False}

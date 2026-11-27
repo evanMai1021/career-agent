@@ -24,17 +24,18 @@ IMPORT_HEADER = "local-preview"
 UPLOAD_SECONDS = 15
 
 
-async def _read_upload(request, limit=MAX_FILE_BYTES):
+async def _read_upload(request, limit=MAX_FILE_BYTES, *, too_large=None):
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > limit:
-            raise HTTPException(status_code=413, detail=ERRORS["size"] if limit==MAX_FILE_BYTES else "JSON 请求超过格式化大小限制。")
+            raise HTTPException(status_code=413, detail=too_large or (ERRORS["size"] if limit==MAX_FILE_BYTES else "JSON 请求超过格式化大小限制。"))
         body.extend(chunk)
     return bytes(body)
 
 
 def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled=False, workspace_data_dir=None,
-                      workspace_chat_mode="disabled", chat_provider=None, chat_timeout=25):
+                      workspace_chat_mode="disabled", chat_provider=None, chat_timeout=25, free_chat_provider=None,
+                      research_searcher=None, research_reader=None, lifecycle_clock=None):
     if type(port) is not int or not 1 <= port <= 65535:
         raise PrivateCaseError("端口无效。")
     if type(enable_model_format) is not bool:
@@ -59,7 +60,7 @@ def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled
                 or request.headers.get("origin", origin) != origin
                 or (request.headers.get("sec-fetch-site", "same-origin") not in {"same-origin", "none"}
                     and not (getattr(app.state, "workspace", None) is not None
-                             and page_navigation(request, {"/", "/import"} | ({"/workspace"} if workspace_enabled else set()))))
+                             and page_navigation(request, {"/", "/import"} | ({"/workspace", "/workspace/chat", "/workspace/study", "/workspace/retention"} if workspace_enabled else set()))))
                 or any(name in request.headers for name in ("forwarded", "x-forwarded-for", "x-forwarded-host"))):
             response = JSONResponse({"detail": "仅接受本机同源访问。"}, status_code=403)
         elif request.query_params:
@@ -181,7 +182,8 @@ def create_import_app(*, port=8002, enable_model_format=False, workspace_enabled
         from career_agent.workbench.api import install_workbench
         from career_agent.workbench.storage import WorkspaceStore, default_data_dir
         install_workbench(app, WorkspaceStore(workspace_data_dir if workspace_data_dir is not None else default_data_dir()), busy,
-                          workspace_chat_mode, chat_provider, chat_timeout)
+                          workspace_chat_mode, chat_provider, chat_timeout, free_chat_provider,
+                          research_searcher, research_reader, lifecycle_clock)
     return app
 
 
@@ -203,6 +205,7 @@ def main(argv=None):
     print(f"本机文件导入：http://127.0.0.1:{args.port}/import；按 Ctrl+C 停止。")
     if args.workspace:
         print(f"本机工作台：http://127.0.0.1:{args.port}/workspace；聊天模式：{args.workspace_chat_mode}，每次发送另行确认。")
+        print(f"自由聊天：http://127.0.0.1:{args.port}/workspace/chat")
     print("先用虚构或脱敏文件；无身份验证，不用于共享电脑、公网或代理。旧导入页分析不保存；工作台保存须显式启用并确认留存范围。")
     if args.enable_model_format:
         print("已启用可选千问 JSON 整理；仅点击并同意外发后发送校对文字，可能产生费用，结果待复核。")
